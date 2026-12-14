@@ -96,7 +96,7 @@ The system is built to run on two free services that need no credit card:
    then give the `app_web` role a password.
 2. **Render:** *New → Blueprint*, pick this repository, and enter the database host, user and password.
 
-The site is live in about 20 minutes, with a demo banner, one-click sample logins and a nightly reset.
+The site is live in about 20 minutes, with one-click sample logins and a nightly reset.
 Step-by-step guide: **[docs/DEPLOY.md](docs/DEPLOY.md)**.
 
 ---

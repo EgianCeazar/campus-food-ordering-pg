@@ -31,7 +31,7 @@ return [
         'max_upload'    => 3 * 1024 * 1024,
         // Show full database errors on screen (development only!).
         'debug'         => false,
-        // Public demo: shows a banner and the sample logins, turns off password
+        // Public demo: shows the sample logins, turns off password
         // changes and receipt uploads. Pair it with the nightly reset job:
         //   CALL campus_food.sp_schedule_demo_reset(true);
         'demo'          => false,

@@ -26,7 +26,7 @@ services:
         value: "true"
       - key: APP_TRUST_PROXY
         value: "true"
-      - key: APP_DEMO          # "true" for the public demo (banner, sample logins, nightly reset)
+      - key: APP_DEMO          # "true" for the public demo (sample logins, nightly reset)
         value: "true"
       - key: APP_DEMO_RESET_AT
         value: "3:00 AM"

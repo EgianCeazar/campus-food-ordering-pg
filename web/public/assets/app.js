@@ -4,15 +4,6 @@
 (function () {
   'use strict';
 
-  // 0. Demo banner: remember whether it was collapsed (read by header.php).
-  var demo = document.getElementById('demo-banner');
-  if (demo) {
-    demo.addEventListener('toggle', function () {
-      document.cookie = 'demo_banner=' + (demo.open ? 'open' : 'closed') +
-        '; path=/; max-age=31536000; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : '');
-    });
-  }
-
   // 1. Confirm destructive actions: <form data-confirm="Cancel this order?">
   document.addEventListener('submit', function (ev) {
     var form = ev.target;

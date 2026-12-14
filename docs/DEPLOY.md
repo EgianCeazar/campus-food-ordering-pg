@@ -79,7 +79,7 @@ go on to step 3. If not, create a new repository and upload the project folder t
    The other settings come from `render.yaml`: port 5432, database `postgres`,
    `DB_SSLMODE=require` (encrypted connection), `APP_HTTPS=true` (secure cookies and HSTS),
    `APP_TRUST_PROXY=true` (the visitor's IP from Render's proxy, for the rate limits) and
-   `APP_DEMO=true` (demo banner, one-click sample logins, no uploads or password changes).
+   `APP_DEMO=true` (one-click sample logins, no uploads or password changes).
 3. Click **Apply**. The first build takes 3–5 minutes. When it says **Live**, open the
    `https://campus-food-….onrender.com` address at the top of the page.
 
@@ -88,7 +88,7 @@ which takes about a minute. Open it a minute before a presentation.
 
 ## 4. Check it
 
-- The home page shows the demo banner and the stalls. *Night Owl 24/7 Kiosk* is always open.
+- The home page shows the stalls. *Night Owl 24/7 Kiosk* is always open.
 - The sample-account buttons on the log-in page work. Place an order as Ana and see it in Marco's queue.
 - `https://<your site>/config.php` and `/uploads/menu/` must give **404 / 403**.
 - In Supabase, **Table Editor** → schema `campus_food` → `web_sessions` gets a row for each browser.
