@@ -91,13 +91,18 @@ CREATE TABLE vendors (
     opens_at       time(0)       NOT NULL,
     closes_at      time(0)       NOT NULL,
     is_open        boolean       NOT NULL DEFAULT true, -- manual open/close switch
+    paused_until   timestamp(0)  NULL,                  -- "busy" pause: no new orders until then
+    prep_minutes   smallint      NOT NULL DEFAULT 10,   -- earliest pickup = now + prep time
+    slot_capacity  smallint      NULL,                  -- most orders per 10-minute pickup slot (NULL = no limit)
     CONSTRAINT pk_vendors          PRIMARY KEY (vendor_id),
     CONSTRAINT uq_vendors_owner    UNIQUE (owner_user_id),
     CONSTRAINT uq_vendors_name     UNIQUE (stall_name),
     CONSTRAINT fk_vendors_owner    FOREIGN KEY (owner_user_id) REFERENCES users (user_id)
                                    ON UPDATE CASCADE ON DELETE RESTRICT,
     CONSTRAINT ck_vendors_gcash    CHECK (gcash_number ~ '^09[0-9]{9}$'),
-    CONSTRAINT ck_vendors_hours    CHECK (closes_at > opens_at)
+    CONSTRAINT ck_vendors_hours    CHECK (closes_at > opens_at),
+    CONSTRAINT ck_vendors_prep     CHECK (prep_minutes BETWEEN 5 AND 120),
+    CONSTRAINT ck_vendors_slots    CHECK (slot_capacity IS NULL OR slot_capacity BETWEEN 1 AND 50)
 );
 COMMENT ON TABLE vendors IS 'Campus food stalls';
 
@@ -122,8 +127,8 @@ CREATE TABLE menu_items (
     stock_qty       integer        NOT NULL DEFAULT 0,  -- servings left today
     image_path      varchar(255)   NULL,                -- file path only; image stored with the website
     is_available    boolean        NOT NULL DEFAULT true,
+    is_archived     boolean        NOT NULL DEFAULT false, -- removed by the stall; kept for order history
     CONSTRAINT pk_menu_items          PRIMARY KEY (item_id),
-    CONSTRAINT uq_menu_items_name     UNIQUE (vendor_id, item_name),
     CONSTRAINT fk_menu_items_vendor   FOREIGN KEY (vendor_id) REFERENCES vendors (vendor_id)
                                       ON UPDATE CASCADE ON DELETE RESTRICT,
     CONSTRAINT fk_menu_items_category FOREIGN KEY (category_id) REFERENCES categories (category_id)
@@ -132,6 +137,9 @@ CREATE TABLE menu_items (
     CONSTRAINT ck_menu_items_daily    CHECK (daily_servings >= 0),
     CONSTRAINT ck_menu_items_stock    CHECK (stock_qty >= 0)
 );
+-- One item name per stall (any capitalisation), not counting removed items,
+-- so a removed dish can be added again later. A partial unique index.
+CREATE UNIQUE INDEX uq_menu_items_name ON menu_items (vendor_id, lower(item_name)) WHERE NOT is_archived;
 CREATE INDEX idx_menu_vendor_available ON menu_items (vendor_id, is_available);   -- "show this stall's menu"
 CREATE INDEX idx_menu_category        ON menu_items (category_id);               -- FK lookups
 COMMENT ON TABLE menu_items IS 'Food and drinks offered by each stall';
@@ -318,7 +326,9 @@ END $$;
 CREATE TRIGGER trg_vendors_owner BEFORE INSERT OR UPDATE OF owner_user_id ON vendors
     FOR EACH ROW EXECUTE FUNCTION trgfn_vendors_owner();
 
--- 3.2 AFTER UPDATE on vendors: audit opening / closing of a stall
+-- 3.2 AFTER UPDATE on vendors: audit opening / closing of a stall and every
+--     change to its hours, location or GCash account. A changed GCash
+--     number is the one an admin should always be able to trace.
 CREATE FUNCTION trgfn_vendors_audit() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
     IF NEW.is_open IS DISTINCT FROM OLD.is_open THEN
@@ -326,6 +336,34 @@ BEGIN
         VALUES ('vendors', NEW.vendor_id, 'STALL_OPEN_CHANGE',
                 CASE WHEN OLD.is_open THEN 'Open' ELSE 'Closed' END,
                 CASE WHEN NEW.is_open THEN 'Open' ELSE 'Closed' END, fn_app_user());
+    END IF;
+    IF (NEW.opens_at, NEW.closes_at) IS DISTINCT FROM (OLD.opens_at, OLD.closes_at) THEN
+        INSERT INTO audit_log (table_name, record_id, action, old_value, new_value, changed_by)
+        VALUES ('vendors', NEW.vendor_id, 'HOURS_CHANGE',
+                to_char(OLD.opens_at, 'HH24:MI') || '-' || to_char(OLD.closes_at, 'HH24:MI'),
+                to_char(NEW.opens_at, 'HH24:MI') || '-' || to_char(NEW.closes_at, 'HH24:MI'), fn_app_user());
+    END IF;
+    IF NEW.location IS DISTINCT FROM OLD.location THEN
+        INSERT INTO audit_log (table_name, record_id, action, old_value, new_value, changed_by)
+        VALUES ('vendors', NEW.vendor_id, 'LOCATION_CHANGE', OLD.location, NEW.location, fn_app_user());
+    END IF;
+    IF (NEW.gcash_number, NEW.gcash_name) IS DISTINCT FROM (OLD.gcash_number, OLD.gcash_name) THEN
+        INSERT INTO audit_log (table_name, record_id, action, old_value, new_value, changed_by)
+        VALUES ('vendors', NEW.vendor_id, 'GCASH_CHANGE',
+                OLD.gcash_number || ' ' || OLD.gcash_name,
+                NEW.gcash_number || ' ' || NEW.gcash_name, fn_app_user());
+    END IF;
+    IF NEW.paused_until IS DISTINCT FROM OLD.paused_until THEN
+        INSERT INTO audit_log (table_name, record_id, action, old_value, new_value, changed_by)
+        VALUES ('vendors', NEW.vendor_id, 'STALL_PAUSE',
+                COALESCE(to_char(OLD.paused_until, 'HH24:MI'), 'none'),
+                COALESCE('until ' || to_char(NEW.paused_until, 'HH24:MI'), 'resumed'), fn_app_user());
+    END IF;
+    IF (NEW.prep_minutes, NEW.slot_capacity) IS DISTINCT FROM (OLD.prep_minutes, OLD.slot_capacity) THEN
+        INSERT INTO audit_log (table_name, record_id, action, old_value, new_value, changed_by)
+        VALUES ('vendors', NEW.vendor_id, 'ORDER_LIMITS_CHANGE',
+                'prep ' || OLD.prep_minutes || ' min, slot ' || COALESCE(OLD.slot_capacity::text, 'no limit'),
+                'prep ' || NEW.prep_minutes || ' min, slot ' || COALESCE(NEW.slot_capacity::text, 'no limit'), fn_app_user());
     END IF;
     RETURN NULL;
 END $$;
@@ -354,9 +392,28 @@ END $$;
 CREATE TRIGGER trg_users_audit AFTER UPDATE ON users
     FOR EACH ROW EXECUTE FUNCTION trgfn_users_audit();
 
--- 3.4 AFTER UPDATE on menu_items: audit price and availability changes
+-- 3.4 AFTER INSERT/UPDATE on menu_items: audit new items added by a stall,
+--     renames, removals, and price and availability changes. Rows loaded by
+--     the system (sample data, CSV import) have no app user and are skipped.
 CREATE FUNCTION trgfn_menu_items_audit() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
+    IF TG_OP = 'INSERT' THEN
+        IF fn_app_user() IS NOT NULL THEN
+            INSERT INTO audit_log (table_name, record_id, action, old_value, new_value, changed_by)
+            VALUES ('menu_items', NEW.item_id, 'ITEM_ADDED', NULL,
+                    NEW.item_name || ' ' || NEW.price::text, fn_app_user());
+        END IF;
+        RETURN NULL;
+    END IF;
+    IF NEW.is_archived AND NOT OLD.is_archived THEN
+        INSERT INTO audit_log (table_name, record_id, action, old_value, new_value, changed_by)
+        VALUES ('menu_items', NEW.item_id, 'ITEM_REMOVED', OLD.item_name, NULL, fn_app_user());
+        RETURN NULL;   -- removal also hides it: one log line is enough
+    END IF;
+    IF NEW.item_name IS DISTINCT FROM OLD.item_name THEN
+        INSERT INTO audit_log (table_name, record_id, action, old_value, new_value, changed_by)
+        VALUES ('menu_items', NEW.item_id, 'ITEM_RENAMED', OLD.item_name, NEW.item_name, fn_app_user());
+    END IF;
     IF NEW.price IS DISTINCT FROM OLD.price THEN
         INSERT INTO audit_log (table_name, record_id, action, old_value, new_value, changed_by)
         VALUES ('menu_items', NEW.item_id, 'PRICE_CHANGE', OLD.price::text, NEW.price::text, fn_app_user());
@@ -369,7 +426,7 @@ BEGIN
     END IF;
     RETURN NULL;
 END $$;
-CREATE TRIGGER trg_menu_items_audit AFTER UPDATE ON menu_items
+CREATE TRIGGER trg_menu_items_audit AFTER INSERT OR UPDATE ON menu_items
     FOR EACH ROW EXECUTE FUNCTION trgfn_menu_items_audit();
 
 -- 3.5 BEFORE INSERT on cart_items: only customers, only available items
@@ -640,6 +697,11 @@ DECLARE
     v_short         integer;
     v_total         numeric(10,2);
     v_delay         numeric;
+    v_paused        timestamp;
+    v_prep          smallint;
+    v_capacity      smallint;
+    v_slot          timestamp;
+    v_taken         integer;
 BEGIN
     PERFORM fn_set_app_user(p_user_id);
 
@@ -658,7 +720,8 @@ BEGIN
 
     -- Lock 2 (vendors, SHARED): many checkouts may run at once, but an
     -- admin/vendor closing the stall must wait until they finish.
-    SELECT is_open, opens_at, closes_at INTO v_is_open, v_opens, v_closes
+    SELECT is_open, opens_at, closes_at, paused_until, prep_minutes, slot_capacity
+      INTO v_is_open, v_opens, v_closes, v_paused, v_prep, v_capacity
       FROM vendors WHERE vendor_id = p_vendor_id
        FOR SHARE;
     IF NOT FOUND THEN
@@ -667,16 +730,40 @@ BEGIN
     IF NOT v_is_open OR fn_now()::time NOT BETWEEN v_opens AND v_closes THEN
         RAISE EXCEPTION 'This stall is closed right now.' USING ERRCODE = '45000';
     END IF;
+    IF v_paused > fn_now() THEN
+        RAISE EXCEPTION 'This stall is busy and is not taking new orders until %.', to_char(v_paused, 'FMHH12:MI AM')
+            USING ERRCODE = '45000';
+    END IF;
 
-    -- Pickup rules: same day, at least 10 minutes ahead, before closing.
+    -- Pickup rules: same day, at least the stall's prep time ahead, before closing.
     IF p_pickup_time IS NULL OR p_pickup_time::date <> fn_now()::date THEN
         RAISE EXCEPTION 'Pickup must be today (same-day ordering only).' USING ERRCODE = '45000';
     END IF;
-    IF p_pickup_time < fn_now() + interval '10 minutes' THEN
-        RAISE EXCEPTION 'Pickup time must be at least 10 minutes from now.' USING ERRCODE = '45000';
+    IF p_pickup_time < fn_now() + make_interval(mins => v_prep) THEN
+        RAISE EXCEPTION 'Pickup time must be at least % minutes from now.', v_prep USING ERRCODE = '45000';
     END IF;
     IF p_pickup_time::time > v_closes THEN
         RAISE EXCEPTION 'Pickup time must be before the stall closes.' USING ERRCODE = '45000';
+    END IF;
+
+    -- Pickup slot limit: at most slot_capacity orders per 10-minute slot.
+    -- Checkouts only hold a SHARED lock on the stall, so two could both see
+    -- one place left. A transaction-level advisory lock on (stall, slot)
+    -- makes checkouts for the same slot take turns; other slots don't wait.
+    IF v_capacity IS NOT NULL THEN
+        v_slot := date_trunc('hour', p_pickup_time)
+                  + floor(extract(minute FROM p_pickup_time) / 10) * interval '10 minutes';
+        PERFORM pg_advisory_xact_lock(p_vendor_id,
+                    (extract(hour FROM v_slot) * 60 + extract(minute FROM v_slot))::integer);
+        SELECT count(*) INTO v_taken
+          FROM orders
+         WHERE vendor_id = p_vendor_id
+           AND pickup_time >= v_slot AND pickup_time < v_slot + interval '10 minutes'
+           AND order_status <> 'Cancelled';
+        IF v_taken >= v_capacity THEN
+            RAISE EXCEPTION 'The % pickup time is full. Please choose a later time.', to_char(v_slot, 'FMHH12:MI AM')
+                USING ERRCODE = '45000';
+        END IF;
     END IF;
 
     -- Anti-hoarding: at most 3 active orders per customer.
@@ -1024,7 +1111,7 @@ AS $$
 DECLARE
     v_vendor integer;
 BEGIN
-    SELECT vendor_id INTO v_vendor FROM menu_items WHERE item_id = p_item_id;
+    SELECT vendor_id INTO v_vendor FROM menu_items WHERE item_id = p_item_id AND NOT is_archived;
     IF NOT FOUND OR NOT fn_can_manage_stall(p_actor_id, v_vendor) THEN
         RAISE EXCEPTION 'Menu item not found for your stall.' USING ERRCODE = '45000';
     END IF;
@@ -1049,7 +1136,7 @@ AS $$
 DECLARE
     v_vendor integer;
 BEGIN
-    SELECT vendor_id INTO v_vendor FROM menu_items WHERE item_id = p_item_id;
+    SELECT vendor_id INTO v_vendor FROM menu_items WHERE item_id = p_item_id AND NOT is_archived;
     IF NOT FOUND OR NOT fn_can_manage_stall(p_actor_id, v_vendor) THEN
         RAISE EXCEPTION 'Menu item not found for your stall.' USING ERRCODE = '45000';
     END IF;
@@ -1132,9 +1219,248 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = campus_food, pg_temp
 AS $$
 BEGIN
     PERFORM fn_set_app_user(NULL);
-    UPDATE menu_items SET stock_qty = daily_servings;
+    UPDATE menu_items SET stock_qty = daily_servings WHERE NOT is_archived;
     GET DIAGNOSTICS p_items_reset = ROW_COUNT;
     DELETE FROM cart_items WHERE added_at < fn_now()::date;
+END $$;
+
+-- 4.18 Vendor edits the stall's location, hours and GCash account (the
+--      stall name stays with the cafeteria office). Every change is audited
+--      by trg_vendors_audit. The GCash account cannot change while a
+--      customer may still be sending money to the old one.
+CREATE PROCEDURE sp_update_stall(
+    p_vendor_id     integer,
+    p_actor_id      integer,
+    p_location      varchar,
+    p_opens_at      time,
+    p_closes_at     time,
+    p_gcash_number  varchar,
+    p_gcash_name    varchar)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = campus_food, pg_temp
+AS $$
+DECLARE
+    v_old      vendors%ROWTYPE;
+    v_location varchar := btrim(p_location);
+    v_name     varchar := btrim(p_gcash_name);
+    v_number   varchar := regexp_replace(COALESCE(p_gcash_number, ''), '[^0-9]', '', 'g');
+    v_waiting  integer;
+BEGIN
+    IF NOT fn_can_manage_stall(p_actor_id, p_vendor_id) THEN
+        RAISE EXCEPTION 'You cannot manage this stall.' USING ERRCODE = '45000';
+    END IF;
+    -- Lock order rule: vendors before orders and payments.
+    SELECT * INTO v_old FROM vendors WHERE vendor_id = p_vendor_id FOR UPDATE;
+
+    IF v_location IS NULL OR length(v_location) < 3 THEN
+        RAISE EXCEPTION 'Enter where the stall is (at least 3 characters).' USING ERRCODE = '45000';
+    END IF;
+    IF length(v_location) > 100 THEN
+        RAISE EXCEPTION 'The location is too long (100 characters at most).' USING ERRCODE = '45000';
+    END IF;
+    IF p_opens_at IS NULL OR p_closes_at IS NULL OR p_closes_at <= p_opens_at THEN
+        RAISE EXCEPTION 'Closing time must be later than opening time.' USING ERRCODE = '45000';
+    END IF;
+    IF v_number !~ '^09[0-9]{9}$' THEN
+        RAISE EXCEPTION 'Enter the GCash number as 11 digits starting with 09.' USING ERRCODE = '45000';
+    END IF;
+    IF v_name IS NULL OR length(v_name) < 2 OR length(v_name) > 100 THEN
+        RAISE EXCEPTION 'Enter the name on the GCash account.' USING ERRCODE = '45000';
+    END IF;
+
+    IF (v_number, v_name) IS DISTINCT FROM (v_old.gcash_number, v_old.gcash_name) THEN
+        SELECT count(*) INTO v_waiting
+          FROM orders o JOIN payments p ON p.order_id = o.order_id
+         WHERE o.vendor_id = p_vendor_id
+           AND o.order_status = 'Pending'
+           AND p.method = 'gcash'
+           AND p.payment_status = 'Pending';
+        IF v_waiting > 0 THEN
+            RAISE EXCEPTION 'Confirm or cancel the % GCash order(s) waiting for payment first: those customers were told to pay the current number.', v_waiting
+                USING ERRCODE = '45000';
+        END IF;
+    END IF;
+
+    PERFORM fn_set_app_user(p_actor_id);
+    UPDATE vendors
+       SET location     = v_location,
+           opens_at     = p_opens_at,
+           closes_at    = p_closes_at,
+           gcash_number = v_number,
+           gcash_name   = v_name
+     WHERE vendor_id = p_vendor_id;
+END $$;
+
+-- 4.19 Vendor sets the servings left today to an exact number (0 = sold
+--      out) and, optionally, the usual servings per day that the 5 AM
+--      reset restores. The row lock makes it wait for a checkout that is
+--      reserving the same item.
+CREATE PROCEDURE sp_set_stock(
+    p_item_id         integer,
+    p_actor_id        integer,
+    p_stock_qty       integer,
+    p_daily_servings  integer)    -- NULL = keep
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = campus_food, pg_temp
+AS $$
+DECLARE
+    v_vendor integer;
+BEGIN
+    SELECT vendor_id INTO v_vendor FROM menu_items WHERE item_id = p_item_id AND NOT is_archived FOR UPDATE;
+    IF NOT FOUND OR NOT fn_can_manage_stall(p_actor_id, v_vendor) THEN
+        RAISE EXCEPTION 'Menu item not found for your stall.' USING ERRCODE = '45000';
+    END IF;
+    IF p_stock_qty IS NULL OR p_stock_qty < 0 OR p_stock_qty > 999 THEN
+        RAISE EXCEPTION 'Servings left must be between 0 and 999.' USING ERRCODE = '45000';
+    END IF;
+    IF p_daily_servings IS NOT NULL AND (p_daily_servings < 0 OR p_daily_servings > 999) THEN
+        RAISE EXCEPTION 'Servings per day must be between 0 and 999.' USING ERRCODE = '45000';
+    END IF;
+    PERFORM fn_set_app_user(p_actor_id);
+    UPDATE menu_items
+       SET stock_qty      = p_stock_qty,
+           daily_servings = COALESCE(p_daily_servings, daily_servings)
+     WHERE item_id = p_item_id;
+END $$;
+
+-- 4.20 "Busy" pause: stop new orders for a while without closing the
+--      stall. p_minutes NULL or 0 resumes at once. Orders already placed
+--      are not affected. The 2-hour limit keeps a forgotten pause short.
+CREATE PROCEDURE sp_pause_stall(p_vendor_id integer, p_actor_id integer, p_minutes integer)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = campus_food, pg_temp
+AS $$
+BEGIN
+    IF NOT fn_can_manage_stall(p_actor_id, p_vendor_id) THEN
+        RAISE EXCEPTION 'You cannot manage this stall.' USING ERRCODE = '45000';
+    END IF;
+    IF p_minutes IS NOT NULL AND (p_minutes < 0 OR p_minutes > 120) THEN
+        RAISE EXCEPTION 'A pause can last at most 2 hours.' USING ERRCODE = '45000';
+    END IF;
+    PERFORM fn_set_app_user(p_actor_id);
+    UPDATE vendors
+       SET paused_until = CASE WHEN COALESCE(p_minutes, 0) = 0 THEN NULL
+                               ELSE fn_now() + make_interval(mins => p_minutes) END
+     WHERE vendor_id = p_vendor_id;
+END $$;
+
+-- 4.21 Order limits: the stall's preparation time (earliest pickup) and the
+--      most orders it accepts per 10-minute pickup slot (NULL = no limit).
+CREATE PROCEDURE sp_set_order_limits(
+    p_vendor_id      integer,
+    p_actor_id       integer,
+    p_prep_minutes   integer,
+    p_slot_capacity  integer)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = campus_food, pg_temp
+AS $$
+BEGIN
+    IF NOT fn_can_manage_stall(p_actor_id, p_vendor_id) THEN
+        RAISE EXCEPTION 'You cannot manage this stall.' USING ERRCODE = '45000';
+    END IF;
+    IF p_prep_minutes IS NULL OR p_prep_minutes < 5 OR p_prep_minutes > 120 THEN
+        RAISE EXCEPTION 'Preparation time must be between 5 and 120 minutes.' USING ERRCODE = '45000';
+    END IF;
+    IF p_slot_capacity IS NOT NULL AND (p_slot_capacity < 1 OR p_slot_capacity > 50) THEN
+        RAISE EXCEPTION 'Orders per pickup time must be between 1 and 50, or no limit.' USING ERRCODE = '45000';
+    END IF;
+    PERFORM fn_set_app_user(p_actor_id);
+    UPDATE vendors SET prep_minutes = p_prep_minutes, slot_capacity = p_slot_capacity
+     WHERE vendor_id = p_vendor_id;
+END $$;
+
+-- 4.22 Vendor adds a new item to the menu. Today's servings start at the
+--      daily amount. Audited by trg_menu_items_audit (ITEM_ADDED).
+CREATE PROCEDURE sp_add_menu_item(
+    p_vendor_id       integer,
+    p_actor_id        integer,
+    p_category_id     integer,
+    p_item_name       varchar,
+    p_description     varchar,
+    p_price           numeric,
+    p_daily_servings  integer,
+    OUT p_item_id     integer)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = campus_food, pg_temp
+AS $$
+DECLARE
+    v_name varchar := btrim(p_item_name);
+BEGIN
+    IF NOT fn_can_manage_stall(p_actor_id, p_vendor_id) THEN
+        RAISE EXCEPTION 'You cannot manage this stall.' USING ERRCODE = '45000';
+    END IF;
+    IF v_name IS NULL OR length(v_name) < 2 OR length(v_name) > 80 THEN
+        RAISE EXCEPTION 'Enter a name of 2 to 80 characters.' USING ERRCODE = '45000';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM categories WHERE category_id = p_category_id) THEN
+        RAISE EXCEPTION 'Choose a category.' USING ERRCODE = '45000';
+    END IF;
+    IF p_price IS NULL OR p_price <= 0 OR p_price > 9999 THEN
+        RAISE EXCEPTION 'Enter a price between 1 and 9,999 pesos.' USING ERRCODE = '45000';
+    END IF;
+    IF p_daily_servings IS NULL OR p_daily_servings < 0 OR p_daily_servings > 999 THEN
+        RAISE EXCEPTION 'Servings per day must be between 0 and 999.' USING ERRCODE = '45000';
+    END IF;
+    PERFORM fn_set_app_user(p_actor_id);
+    INSERT INTO menu_items (vendor_id, category_id, item_name, description, price, daily_servings, stock_qty)
+    VALUES (p_vendor_id, p_category_id, v_name, NULLIF(btrim(p_description), ''), round(p_price, 2),
+            p_daily_servings, p_daily_servings)
+    RETURNING item_id INTO p_item_id;
+EXCEPTION
+    WHEN unique_violation THEN
+        RAISE EXCEPTION 'Your menu already has an item called "%".', v_name USING ERRCODE = '45000';
+    WHEN string_data_right_truncation THEN
+        RAISE EXCEPTION 'The description is too long (255 characters at most).' USING ERRCODE = '45000';
+END $$;
+
+-- 4.23 Vendor edits an item's name, category and description. Orders keep
+--      the price they were sold at (order_items.unit_price), so a rename
+--      never changes old receipts' totals.
+CREATE PROCEDURE sp_edit_menu_item(
+    p_item_id      integer,
+    p_actor_id     integer,
+    p_category_id  integer,
+    p_item_name    varchar,
+    p_description  varchar)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = campus_food, pg_temp
+AS $$
+DECLARE
+    v_vendor integer;
+    v_name   varchar := btrim(p_item_name);
+BEGIN
+    SELECT vendor_id INTO v_vendor FROM menu_items WHERE item_id = p_item_id AND NOT is_archived FOR UPDATE;
+    IF NOT FOUND OR NOT fn_can_manage_stall(p_actor_id, v_vendor) THEN
+        RAISE EXCEPTION 'Menu item not found for your stall.' USING ERRCODE = '45000';
+    END IF;
+    IF v_name IS NULL OR length(v_name) < 2 OR length(v_name) > 80 THEN
+        RAISE EXCEPTION 'Enter a name of 2 to 80 characters.' USING ERRCODE = '45000';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM categories WHERE category_id = p_category_id) THEN
+        RAISE EXCEPTION 'Choose a category.' USING ERRCODE = '45000';
+    END IF;
+    PERFORM fn_set_app_user(p_actor_id);
+    UPDATE menu_items
+       SET item_name = v_name, category_id = p_category_id, description = NULLIF(btrim(p_description), '')
+     WHERE item_id = p_item_id;
+EXCEPTION
+    WHEN unique_violation THEN
+        RAISE EXCEPTION 'Your menu already has an item called "%".', v_name USING ERRCODE = '45000';
+    WHEN string_data_right_truncation THEN
+        RAISE EXCEPTION 'The description is too long (255 characters at most).' USING ERRCODE = '45000';
+END $$;
+
+-- 4.24 Vendor removes an item. It is archived, not deleted: order_items
+--      still point at it (FOREIGN KEY ... ON DELETE RESTRICT), so receipts,
+--      history and reports stay complete. It also leaves every cart.
+CREATE PROCEDURE sp_remove_menu_item(p_item_id integer, p_actor_id integer)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = campus_food, pg_temp
+AS $$
+DECLARE
+    v_vendor integer;
+BEGIN
+    SELECT vendor_id INTO v_vendor FROM menu_items WHERE item_id = p_item_id AND NOT is_archived FOR UPDATE;
+    IF NOT FOUND OR NOT fn_can_manage_stall(p_actor_id, v_vendor) THEN
+        RAISE EXCEPTION 'Menu item not found for your stall.' USING ERRCODE = '45000';
+    END IF;
+    PERFORM fn_set_app_user(p_actor_id);
+    UPDATE menu_items SET is_archived = true, is_available = false, stock_qty = 0
+     WHERE item_id = p_item_id;
+    DELETE FROM cart_items WHERE item_id = p_item_id;
 END $$;
 
 
@@ -1307,10 +1633,12 @@ SELECT m.item_id,
        m.stock_qty AS servings_left,
        m.image_path,
        (m.is_available AND m.stock_qty > 0 AND v.is_open
-        AND fn_now()::time BETWEEN v.opens_at AND v.closes_at) AS is_orderable
+        AND fn_now()::time BETWEEN v.opens_at AND v.closes_at
+        AND (v.paused_until IS NULL OR v.paused_until <= fn_now())) AS is_orderable
   FROM menu_items m
   JOIN vendors    v ON v.vendor_id   = m.vendor_id
-  JOIN categories c ON c.category_id = m.category_id;
+  JOIN categories c ON c.category_id = m.category_id
+ WHERE NOT m.is_archived;
 
 -- 6.3 Customer cart page
 CREATE VIEW vw_customer_cart AS
@@ -1493,7 +1821,11 @@ SELECT v.vendor_id,
        v.opens_at,
        v.closes_at,
        v.is_open,
-       (v.is_open AND fn_now()::time BETWEEN v.opens_at AND v.closes_at) AS is_open_now,
+       (v.is_open AND fn_now()::time BETWEEN v.opens_at AND v.closes_at
+        AND (v.paused_until IS NULL OR v.paused_until <= fn_now()))       AS is_open_now,
+       CASE WHEN v.paused_until > fn_now() THEN v.paused_until END        AS paused_until,
+       v.prep_minutes,
+       v.slot_capacity,
        (SELECT count(*)::integer FROM menu_items m
          WHERE m.vendor_id = v.vendor_id AND m.is_available)              AS items_on_menu
   FROM vendors v;
@@ -1503,6 +1835,7 @@ SELECT v.vendor_id,
 CREATE VIEW vw_vendor_menu AS
 SELECT m.item_id,
        m.vendor_id,
+       m.category_id,
        c.category_name,
        m.item_name,
        m.description,
@@ -1512,7 +1845,81 @@ SELECT m.item_id,
        m.is_available,
        m.image_path
   FROM menu_items m
-  JOIN categories c ON c.category_id = m.category_id;
+  JOIN categories c ON c.category_id = m.category_id
+ WHERE NOT m.is_archived;
+
+-- 6.15 Vendor order history: every order of a stall, finished ones included,
+--      with what was bought and how it ended. The web page filters it by
+--      status, date and customer (index idx_orders_vendor_queue helps).
+CREATE VIEW vw_vendor_order_history AS
+SELECT o.vendor_id,
+       o.order_id,
+       u.full_name AS customer,
+       (SELECT string_agg(oi.quantity || 'x ' || m.item_name, ', ' ORDER BY m.item_name)
+          FROM order_items oi JOIN menu_items m ON m.item_id = oi.item_id
+         WHERE oi.order_id = o.order_id)                       AS items,
+       o.total_amount,
+       o.order_status,
+       o.pickup_time,
+       o.created_at,
+       o.updated_at    AS last_change_at,
+       o.cancelled_by,
+       o.cancel_reason,
+       p.method,
+       p.payment_status,
+       p.gcash_ref_no,
+       p.amount_tendered,
+       p.change_given
+  FROM orders   o
+  JOIN users    u ON u.user_id  = o.user_id
+  JOIN payments p ON p.order_id = o.order_id;
+
+-- 6.16 Menu categories, for the vendor's add-item form.
+CREATE VIEW vw_categories AS
+SELECT category_id, category_name FROM categories;
+
+-- 6.17 How many orders each of today's 10-minute pickup slots already has,
+--      so the checkout page only offers slots that still have room.
+CREATE VIEW vw_pickup_slot_load AS
+SELECT o.vendor_id,
+       date_trunc('hour', o.pickup_time)
+         + floor(extract(minute FROM o.pickup_time) / 10) * interval '10 minutes' AS slot_start,
+       count(*)::integer AS orders
+  FROM orders o
+ WHERE o.pickup_time::date = fn_now()::date
+   AND o.order_status <> 'Cancelled'
+ GROUP BY 1, 2;
+
+-- 6.18 REPORT: servings and revenue per item per day (completed, paid
+--      orders), so a stall can see its best sellers for any date range.
+CREATE VIEW vw_report_item_sales_daily AS
+SELECT p.paid_at::date             AS sales_date,
+       o.vendor_id,
+       m.item_id,
+       m.item_name,
+       c.category_name,
+       sum(oi.quantity)::integer   AS servings_sold,
+       sum(oi.line_total)          AS revenue
+  FROM order_items oi
+  JOIN orders      o ON o.order_id    = oi.order_id
+  JOIN payments    p ON p.order_id    = o.order_id
+  JOIN menu_items  m ON m.item_id     = oi.item_id
+  JOIN categories  c ON c.category_id = m.category_id
+ WHERE o.order_status   = 'Completed'
+   AND p.payment_status = 'Paid'
+ GROUP BY p.paid_at::date, o.vendor_id, m.item_id, m.item_name, c.category_name;
+
+-- 6.19 REPORT: completed orders per stall per hour of the day (when the
+--      order was placed), for the stall's busiest-hours chart.
+CREATE VIEW vw_report_stall_hourly AS
+SELECT o.created_at::date                       AS sales_date,
+       o.vendor_id,
+       extract(hour FROM o.created_at)::integer AS hour_of_day,
+       count(*)::integer                        AS completed_orders,
+       sum(o.total_amount)                      AS revenue
+  FROM orders o
+ WHERE o.order_status = 'Completed'
+ GROUP BY o.created_at::date, o.vendor_id, extract(hour FROM o.created_at);
 
 
 -- ---------------------------------------------------------------------
@@ -1888,6 +2295,8 @@ GRANT EXECUTE ON PROCEDURE
     sp_submit_gcash, sp_confirm_gcash, sp_update_order_status,
     sp_collect_cash, sp_cancel_order, sp_restock_item,
     sp_update_menu_item, sp_set_stall_open, sp_lift_penalty,
+    sp_update_stall, sp_set_stock, sp_pause_stall, sp_set_order_limits,
+    sp_add_menu_item, sp_edit_menu_item, sp_remove_menu_item,
     sp_session_read, sp_session_write, sp_session_touch,
     sp_session_destroy, sp_session_release, sp_session_gc,
     sp_rate_limit, sp_rate_limit_clear
@@ -1896,7 +2305,8 @@ GRANT SELECT ON
     vw_user_profile, vw_public_menu, vw_customer_cart, vw_customer_orders,
     vw_order_receipt, vw_vendor_order_queue, vw_payment_receipts, vw_audit_trail,
     vw_report_best_sellers, vw_report_peak_hours, vw_report_stall_revenue,
-    vw_report_no_show_rate, vw_stalls, vw_vendor_menu
+    vw_report_no_show_rate, vw_stalls, vw_vendor_menu, vw_vendor_order_history,
+    vw_categories, vw_pickup_slot_load, vw_report_item_sales_daily, vw_report_stall_hourly
     TO app_web;
 
 -- 8.2 app_report: read-only access to the report views (e.g. for the
@@ -1904,7 +2314,8 @@ GRANT SELECT ON
 GRANT USAGE ON SCHEMA campus_food TO app_report;
 GRANT EXECUTE ON FUNCTION fn_now() TO app_report;
 GRANT SELECT ON vw_report_best_sellers, vw_report_peak_hours,
-                vw_report_stall_revenue, vw_report_no_show_rate TO app_report;
+                vw_report_stall_revenue, vw_report_no_show_rate,
+                vw_report_item_sales_daily, vw_report_stall_hourly TO app_report;
 
 -- 8.3 dba_admin: the database administrator for this schema: every table,
 --     view, sequence and routine, and may create new objects. Bulk import

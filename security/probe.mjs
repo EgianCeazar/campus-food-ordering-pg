@@ -29,7 +29,7 @@ class S {
     this.take(r); r.text_ = await r.text(); return r;
   }
   async refreshCsrf(path = '/index.php') { const r = await this.get(path); const m = r.text_.match(/name="csrf" value="([0-9a-f]+)"/); if (m) this.csrf = m[1]; return r; }
-  async flash(path = '/index.php') { const r = await this.get(path); const m = [...r.text_.matchAll(/<div class="flash flash-(\w+)"[^>]*>[\s\S]*?<span[^>]*>([\s\S]*?)<\/span>/g)].map((x) => x[1] + ': ' + x[2].replace(/<[^>]+>/g, '').trim()); return m.join(' | '); }
+  async flash(path = '/index.php') { const r = await this.get(path); const m = [...r.text_.matchAll(/<div class="flash flash-(\w+)"[^>]*>(?:<svg[\s\S]*?<\/svg>)?<div>([\s\S]*?)<\/div>/g)].map((x) => x[1] + ': ' + x[2].replace(/<[^>]+>/g, '').trim()); return m.join(' | '); }
   async login(email, password = PW) { await this.refreshCsrf('/login.php'); const r = await this.post('/login.php', { email, password }); await this.refreshCsrf(); return r; }
 }
 const loc = (r) => r.headers.get('location') ?? '';
@@ -110,6 +110,26 @@ log('SETUP', !!juanOrder, 'Juan places a GCash order at Night Owl', `order ${jua
   await ben.refreshCsrf('/vendor/menu.php');
   r = await ben.post('/vendor/menu.php', { action: 'price', item_id: '29', price: '1' }); log('ACCESS', true, "Vendor Ben changes Night Owl's price", await ben.flash('/vendor/menu.php'));
   r = await ben.post('/vendor/menu.php', { action: 'restock', item_id: '29', qty: '30' }); log('ACCESS', true, "Vendor Ben restocks Night Owl's item", await ben.flash('/vendor/menu.php'));
+  // Stall-owner tools: every one must refuse another stall's item.
+  const refused = (t) => /not found|cannot manage/i.test(t);
+  for (const [action, extra, label] of [
+    ['stock', { stock_qty: '0', daily_servings: '0' }, 'sets the servings of'],
+    ['edit', { item_name: 'Hacked', category_id: '1', description: '', price: '1' }, 'renames'],
+    ['remove', {}, 'removes'],
+  ]) {
+    r = await ben.post('/vendor/menu.php', { action, item_id: '29', ...extra });
+    const fl = await ben.flash('/vendor/menu.php');
+    log('ACCESS', refused(fl), `Vendor Ben ${label} Night Owl's item`, fl);
+  }
+}
+{
+  const ana = new S(); await ana.login('ana.reyes@email.com');
+  for (const p of ['/vendor/settings.php', '/vendor/history.php']) {
+    const r = await ana.get(p); log('ACCESS', r.status === 403, `Customer opens ${p}`, `${r.status}`);
+  }
+  await ana.refreshCsrf('/index.php');
+  const r = await ana.post('/vendor/settings.php', { action: 'pause', minutes: '60' });
+  log('ACCESS', r.status === 403, 'Customer pauses a stall', `${r.status}`);
 }
 
 // ---------------------------------------------------------------- 7. CSRF + cookies

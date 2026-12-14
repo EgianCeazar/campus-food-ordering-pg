@@ -74,7 +74,7 @@ function render_ticket(array $o, bool $showStall = false): void
     $cancel = fn (string $reason, string $label = 'Cancel') => $form('cancel', $label, 'btn btn-danger btn-small',
         "Cancel order #{$id}?", '<input type="hidden" name="reason" value="' . e($reason) . '">');
     ?>
-    <article class="ticket<?= $late ? ' late' : '' ?>">
+    <article class="ticket<?= $late ? ' late' : '' ?>" data-order-id="<?= $id ?>">
       <div class="ticket-head">
         <a class="ticket-no" href="<?= e(url('/order.php', ['id' => $id])) ?>">#<?= $id ?></a>
         <span class="price"><?= peso($o['total_amount']) ?></span>

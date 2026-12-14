@@ -67,6 +67,8 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
 .right { text-align: right; }
 .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mt { margin-top: 16px; }
+.mt-xs { margin-top: 6px; }
+.mb { margin-bottom: 16px; }
 .mt-lg { margin-top: 32px; }
 .mb-0 { margin-bottom: 0; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -138,7 +140,7 @@ button.link:hover { text-decoration: underline; }
 .field { margin-bottom: 16px; }
 .field label, .label { display: block; font-weight: 650; font-size: 14px; margin-bottom: 6px; }
 .hint { color: var(--ink-3); font-size: 12.5px; font-weight: 400; }
-input[type=text], input[type=email], input[type=password], input[type=tel], input[type=number], input[type=search], input[type=file], select, textarea {
+input[type=text], input[type=email], input[type=password], input[type=tel], input[type=number], input[type=search], input[type=file], input[type=time], input[type=date], select, textarea {
   width: 100%; min-height: 46px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm);
   background: var(--white); color: var(--ink); font: inherit; transition: border-color .15s, box-shadow .15s;
 }
@@ -772,6 +774,25 @@ td .cash-input { width: 96px !important; }
 .dish:hover .dish-img img.photo, .item:hover .item-media img.photo { transform: scale(1.05); }
 .m-search input { min-height: 44px; border-radius: 999px; background: var(--surface); border-color: transparent; }
 .m-search input:focus { background: var(--white); }
+
+/* ---------- vendor tools: filters, menu editing, alerts ---------- */
+.filter-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; padding: 16px 18px; }
+.filter-bar .field { margin-bottom: 0; }
+.filter-bar .grow { flex: 1 1 220px; }
+.filter-bar input[type=date] { min-width: 150px; }
+.range-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.stock-form { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+.menu-cell { min-width: 220px; }
+.stock-form input[type=number] { width: 64px; min-height: 38px; padding: 6px 8px; }
+.stock-form .per { font-size: 12.5px; color: var(--ink-3); white-space: nowrap; }
+.row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+tr.editing td { background: var(--brand-tint); }
+.edit-panel { border-color: var(--brand); }
+.alerts-toggle[aria-pressed=true] { background: var(--green-bg); color: var(--green); border-color: transparent; }
+.ticket.is-new { animation: ticket-new 1.2s ease 3; box-shadow: 0 0 0 3px var(--amber); }
+@keyframes ticket-new { 50% { box-shadow: 0 0 0 6px rgba(240, 160, 0, .35); } }
+.pause-form { display: flex; gap: 6px; align-items: center; }
+.pause-form select { width: auto; min-height: 36px; padding: 4px 32px 4px 10px; font-size: 13.5px; }
 
 /* ---------- public demo mode ---------- */
 .brand-wrap { display: inline-flex; align-items: center; gap: 8px; flex: none; position: relative; }

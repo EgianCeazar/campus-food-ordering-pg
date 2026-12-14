@@ -192,17 +192,31 @@ function category_icon(string $category): string
 }
 
 /**
- * Pickup slots for today: every 10 minutes from (now + 10 min, rounded up)
- * until the stall closes. The database checks the same rules again.
+ * Pickup slots for today: every 10 minutes from (now + the stall's prep
+ * time, rounded up) until the stall closes, leaving out slots that already
+ * have as many orders as the stall accepts. Takes a vw_stalls row.
+ * The database checks the same rules again at checkout.
  */
-function pickup_slots(string $closes): array
+function pickup_slots(array $stall): array
 {
-    $start = time() + 11 * 60;
+    $prep = (int) ($stall['prep_minutes'] ?? 10);
+    $start = time() + ($prep + 1) * 60;
     $start = (int) (ceil($start / 600) * 600);
-    $end = strtotime(date('Y-m-d') . ' ' . $closes);
+    $end = strtotime(date('Y-m-d') . ' ' . $stall['closes_at']);
+    $full = [];
+    if (!empty($stall['slot_capacity'])) {
+        foreach (db_rows('SELECT slot_start, orders FROM vw_pickup_slot_load WHERE vendor_id = ?', [(int) $stall['vendor_id']]) as $r) {
+            if ((int) $r['orders'] >= (int) $stall['slot_capacity']) {
+                $full[date('Y-m-d H:i:00', strtotime($r['slot_start']))] = true;
+            }
+        }
+    }
     $slots = [];
     for ($t = $start; $t <= $end && date('Y-m-d', $t) === date('Y-m-d'); $t += 600) {
-        $slots[] = date('Y-m-d H:i:00', $t);
+        $slot = date('Y-m-d H:i:00', $t);
+        if (!isset($full[$slot])) {
+            $slots[] = $slot;
+        }
     }
     return $slots;
 }

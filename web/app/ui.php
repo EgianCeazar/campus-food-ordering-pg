@@ -251,6 +251,9 @@ function stall_summary(int $vendorId): array
 /** "Open · until 7:00 PM", "Opens 7:00 AM", "Closed today". */
 function open_label(array $s): string
 {
+    if (!empty($s['paused_until'])) {
+        return 'Busy · orders resume ' . fmt_time($s['paused_until']);
+    }
     if ($s['is_open_now']) {
         return ($s['opens_at'] === '00:00:00' && $s['closes_at'] >= '23:59:00') ? 'Open 24 hours' : 'Open until ' . fmt_time(date('Y-m-d ') . $s['closes_at']);
     }
@@ -266,7 +269,7 @@ function earliest_pickup(array $s): ?string
     if (!$s['is_open_now']) {
         return null;
     }
-    $slots = pickup_slots($s['closes_at']);
+    $slots = pickup_slots($s);
     return $slots ? fmt_time($slots[0]) : null;
 }
 

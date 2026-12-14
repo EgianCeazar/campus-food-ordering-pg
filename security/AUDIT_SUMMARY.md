@@ -2,7 +2,7 @@
 
 Date: 2026-12-14
 
-Method: the 17-category audit prompt from [benavlabs/vibe-check](https://github.com/benavlabs/vibe-check) (`AI-CHECKLIST.md`), run against this repository and the running site on `http://localhost:8080` backed by PostgreSQL 17. Supabase/RLS questions were mapped to the PostgreSQL role privileges (the site connects as its own role, not through Supabase's API), and Stripe webhooks to the GCash payment flow. Findings were confirmed with a scripted probe that logs in as each sample role and tries the attacks (two-account tests, injection strings, forged requests, disguised uploads): **158 checks, 0 failing after the fixes**.
+Method: the 17-category audit prompt from [benavlabs/vibe-check](https://github.com/benavlabs/vibe-check) (`AI-CHECKLIST.md`), run against this repository and the running site on `http://localhost:8080` backed by PostgreSQL 17. Supabase/RLS questions were mapped to the PostgreSQL role privileges (the site connects as its own role, not through Supabase's API), and Stripe webhooks to the GCash payment flow. Findings were confirmed with a scripted probe that logs in as each sample role and tries the attacks (two-account tests, injection strings, forged requests, disguised uploads): **164 checks, 0 failing after the fixes**.
 
 ## Results
 

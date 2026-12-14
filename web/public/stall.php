@@ -86,7 +86,7 @@ page_header($stall['stall_name']);
 <?php elseif (!current_user()): ?>
   <div class="flash flash-info" role="status"><?= icon('info') ?><div><a href="<?= e(url('/login.php')) ?>">Log in</a> or <a href="<?= e(url('/register.php')) ?>">create an account</a> to order from this stall.</div></div>
 <?php elseif ($open && !$pickup): ?>
-  <?= flash_html('info', 'It is too close to closing time to order from this stall today.') ?>
+  <?= flash_html('info', 'No pickup times are left at this stall today: it is close to closing time, or every pickup time is full.') ?>
 <?php endif; ?>
 </div>
 

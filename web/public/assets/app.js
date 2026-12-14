@@ -4,6 +4,88 @@
 (function () {
   'use strict';
 
+  // New-order alerts for the stall's queue page (see 3. Live refresh).
+  //   Sound: a short two-tone chime made with the Web Audio API (no file).
+  //   Browsers only play sound after the user has clicked on the page, so
+  //   the "Sound alerts" button both switches alerts on and unlocks audio.
+  var orderAlerts = (function () {
+    var KEY = 'cf_order_alerts';
+    var toggle = document.querySelector('[data-alerts-toggle]');
+    var seen = null, unseen = 0, ctx = null;
+    var baseTitle = document.title;
+    var on = function () { try { return localStorage.getItem(KEY) !== 'off'; } catch (e) { return true; } };
+    var audio = function () {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) { return null; }
+      if (!ctx) { ctx = new AC(); }
+      if (ctx.state === 'suspended') { ctx.resume(); }
+      return ctx;
+    };
+    var chime = function () {
+      var c = audio();
+      if (!c || c.state !== 'running') { return; }
+      [880, 1320].forEach(function (freq, i) {
+        var o = c.createOscillator(), g = c.createGain(), t = c.currentTime + i * 0.18;
+        o.type = 'sine'; o.frequency.value = freq;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+        o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.4);
+      });
+    };
+    var paint = function () {
+      if (!toggle) { return; }
+      toggle.hidden = false;
+      toggle.setAttribute('aria-pressed', on() ? 'true' : 'false');
+      toggle.querySelector('span').textContent = on() ? 'Sound alerts on' : 'Sound alerts off';
+    };
+    var setTitle = function () { document.title = unseen > 0 ? '(' + unseen + ' new) ' + baseTitle : baseTitle; };
+    if (toggle) {
+      paint();
+      toggle.addEventListener('click', function () {
+        try { localStorage.setItem(KEY, on() ? 'off' : 'on'); } catch (e) { /* private mode */ }
+        paint();
+        if (on()) {
+          chime();
+          if ('Notification' in window && Notification.permission === 'default') { Notification.requestPermission(); }
+        }
+      });
+      // Any click on the page lets the browser play sound later.
+      document.addEventListener('pointerdown', function () { if (on()) { audio(); } }, { once: true });
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) { unseen = 0; setTitle(); }
+      });
+    }
+    return {
+      check: function (latest) {
+        var stored = null;
+        try { stored = parseInt(sessionStorage.getItem('cf_latest_order'), 10); } catch (e) { /* ignore */ }
+        if (seen === null) { seen = isNaN(stored) ? latest : Math.min(stored, latest); }
+        if (latest > seen) {
+          var added = latest - seen;
+          if (on()) {
+            chime();
+            if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
+              try { new Notification('New order #' + latest, { body: 'Open the order queue to see it.', tag: 'cf-new-order' }); } catch (e) { /* ignore */ }
+            }
+          }
+          if (document.hidden) { unseen += added; setTitle(); }
+          this.firstNew = seen;
+        }
+        seen = Math.max(seen, latest);
+        try { sessionStorage.setItem('cf_latest_order', String(seen)); } catch (e) { /* ignore */ }
+      },
+      highlight: function () {
+        var from = this.firstNew;
+        if (from === undefined) { return; }
+        document.querySelectorAll('.ticket[data-order-id]').forEach(function (t) {
+          if (parseInt(t.getAttribute('data-order-id'), 10) > from) { t.classList.add('is-new'); }
+        });
+        this.firstNew = undefined;
+      }
+    };
+  })();
+
   // 0. Demo chip beside the logo: close its popover on an outside click or Escape.
   function closeDemoChips(except) {
     document.querySelectorAll('details.demo-chip[open]').forEach(function (d) {
@@ -49,22 +131,42 @@
   setInterval(tick, 1000);
 
   // 3. Live refresh: <body data-poll-url="..."> returns {"v": "..."}.
-  //    The page reloads when the version changes, unless the user is typing.
+  //    When the version changes, a page with a [data-live] region swaps in
+  //    the fresh region without reloading; other pages reload. Nothing
+  //    happens while the user is typing.
+  //    The vendor queue also gets {"latest": <highest order number>}: a
+  //    bigger number means a new order, so it beeps, shows a notification
+  //    and puts the count in the tab title.
   var pollUrl = document.body.getAttribute('data-poll-url');
   if (pollUrl) {
     var every = (parseInt(document.body.getAttribute('data-poll-every'), 10) || 10) * 1000;
     var version = null;
+    var live = document.querySelector('[data-live]');
     var busy = function () {
       var a = document.activeElement;
       return a && (a.tagName === 'INPUT' || a.tagName === 'SELECT' || a.tagName === 'TEXTAREA') && a.value !== '';
+    };
+    var refresh = function () {
+      if (!live || !live.id) { window.location.reload(); return Promise.resolve(); }
+      return fetch(window.location.href, { credentials: 'same-origin', cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.text() : null; })
+        .then(function (html) {
+          if (!html) { return; }
+          var fresh = new DOMParser().parseFromString(html, 'text/html').getElementById(live.id);
+          if (fresh) { live.innerHTML = fresh.innerHTML; } else { window.location.reload(); }
+        });
     };
     var poll = function () {
       fetch(pollUrl, { credentials: 'same-origin', cache: 'no-store' })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (data) {
           if (!data) { return; }
+          if (typeof data.latest === 'number') { orderAlerts.check(data.latest); }
           if (version === null) { version = data.v; return; }
-          if (data.v !== version && !busy()) { window.location.reload(); }
+          if (data.v !== version && !busy()) {
+            version = data.v;
+            refresh().then(function () { orderAlerts.highlight(); });
+          }
         })
         .catch(function () { /* offline: try again next time */ });
     };

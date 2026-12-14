@@ -285,7 +285,7 @@ SELECT s.*,
   LEFT JOIN vendors    v ON v.stall_name    = s.stall_name
   LEFT JOIN categories c ON c.category_name = s.category_name
  WHERE v.vendor_id IS NULL OR c.category_id IS NULL OR s.price IS NULL OR s.price <= 0
-    OR EXISTS (SELECT 1 FROM menu_items m WHERE m.vendor_id = v.vendor_id AND m.item_name = s.item_name);
+    OR EXISTS (SELECT 1 FROM menu_items m WHERE m.vendor_id = v.vendor_id AND lower(m.item_name) = lower(s.item_name) AND NOT m.is_archived);
 
 -- Insert the valid rows and count them
 WITH imported AS (
@@ -295,7 +295,7 @@ WITH imported AS (
       JOIN vendors    v ON v.stall_name    = s.stall_name
       JOIN categories c ON c.category_name = s.category_name
      WHERE s.price > 0
-       AND NOT EXISTS (SELECT 1 FROM menu_items m WHERE m.vendor_id = v.vendor_id AND m.item_name = s.item_name)
+       AND NOT EXISTS (SELECT 1 FROM menu_items m WHERE m.vendor_id = v.vendor_id AND lower(m.item_name) = lower(s.item_name) AND NOT m.is_archived)
     RETURNING 1)
 SELECT count(*) AS items_imported FROM imported;
 

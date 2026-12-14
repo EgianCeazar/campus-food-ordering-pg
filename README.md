@@ -42,10 +42,14 @@ COMP 018 · Database Administration · Final Project · **Group 6**
 - Works on phones, with an app-style bottom tab bar
 
 **For stall owners (vendors)**
-- Order board with columns for new, preparing and ready orders, refreshing itself every few seconds
+- Order board with columns for new, preparing and ready orders that updates itself, with a sound, a notification and a tab-title count when a new order comes in
 - Confirm GCash payments, record the cash handed over (change is computed), and mark no-shows
-- Manage menu prices, servings left today, and which items are shown
-- Open or close the stall with one switch, see sales and best sellers, and export to CSV
+- Add, edit and remove menu items; change prices; set today's servings, mark an item sold out, or add a new batch
+- Open or close the stall, or pause new orders for 15 to 60 minutes during a rush
+- Order limits: the stall's own preparation time and a cap on orders per 10-minute pickup slot
+- Edit the stall's location, hours and GCash account (blocked while a customer may still be paying the old number)
+- Order history with search, filters and CSV export
+- Sales for any date range: best sellers, busiest hours, GCash/cash split and daily totals, with CSV exports
 
 **For the cafeteria office (admin)**
 - Dashboard: sales per day and per stall, peak ordering hours, top items and no-show rates
@@ -57,7 +61,7 @@ COMP 018 · Database Administration · Final Project · **Group 6**
 - Stored procedures (PL/pgSQL) as the only way the website changes data, with readable error messages
 - Triggers for business rules and auditing, and scheduled jobs with `pg_cron` (GCash auto-cancel, 5 AM stock reset)
 - Views for security and reporting, and least-privilege roles (the website can only CALL procedures and SELECT views)
-- Row locking so two students can never buy the last serving at the same time (see `concurrency_demo.sql`)
+- Row locking so two students can never buy the last serving at the same time (see `concurrency_demo.sql`), and an advisory lock so two checkouts cannot both take the last place in a full pickup slot
 - Sessions, rate limits and receipt images are stored in the database too, so the web server keeps no files
 
 ---
@@ -172,7 +176,7 @@ security, and backup and recovery. [web/README.md](web/README.md) maps every pag
 
 The site was audited with the 17-category [vibe-check](https://github.com/benavlabs/vibe-check) web security checklist:
 secrets, database access, auth, access control, CSRF, headers, rate limiting, injection, XSS, payments, uploads and more.
-A scripted probe logs in as every role and tries the attacks (158 checks). Results and fixes:
+A scripted probe logs in as every role and tries the attacks (164 checks). Results and fixes:
 [security/AUDIT_SUMMARY.md](security/AUDIT_SUMMARY.md). To re-run the probe on a local copy: `node security/probe.mjs`.
 
 ---

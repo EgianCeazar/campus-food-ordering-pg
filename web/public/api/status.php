@@ -45,4 +45,9 @@ try {
     exit('{"error":"db"}');
 }
 
-echo json_encode(['v' => md5(json_encode($rows))]);
+$out = ['v' => md5(json_encode($rows))];
+if ($scope === 'vendor') {
+    // Highest order number in the queue: the page plays the new-order alert when it grows.
+    $out['latest'] = $rows ? max(array_map(fn ($r) => (int) $r['order_id'], $rows)) : 0;
+}
+echo json_encode($out);

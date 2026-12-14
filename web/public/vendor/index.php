@@ -5,6 +5,11 @@ require APP_DIR . '/vendor.php';
 
 if (is_post()) {
     handle(function () use ($stall) {
+        if (post_str('action', 20) === 'pause') {
+            $min = post_int('minutes') ?? 0;
+            db_call('sp_pause_stall', [(int) $stall['vendor_id'], user_id(), $min]);
+            return $min > 0 ? "New orders are paused for {$min} minutes." : 'Your stall is taking new orders again.';
+        }
         if (post_str('action', 20) === 'toggle_open') {
             $open = post_int('open') === 1 ? 1 : 0;
             db_call('sp_set_stall_open', [(int) $stall['vendor_id'], user_id(), $open]);
@@ -28,11 +33,28 @@ page_header('Order queue', ['poll' => '/api/status.php?scope=vendor', 'poll_ever
     <h1>Order queue</h1>
     <p><?= e(date('l, F j')) ?> · <?= e(fmt_hours($stall['opens_at'], $stall['closes_at'])) ?> · updates by itself</p>
   </div>
+  <div class="row">
+  <button type="button" class="btn btn-secondary btn-small alerts-toggle" data-alerts-toggle aria-pressed="false" hidden><?= icon('bell', 'icon-sm') ?><span>Sound alerts</span></button>
+  <?php if ($stall['is_open']): ?>
+    <form method="post" class="pause-form">
+      <?= csrf_field() ?>
+      <input type="hidden" name="action" value="pause">
+      <?php if (!empty($stall['paused_until'])): ?>
+        <span class="badge badge-low">Busy until <?= e(fmt_time($stall['paused_until'])) ?></span>
+        <input type="hidden" name="minutes" value="0">
+        <button class="btn btn-green btn-small" type="submit">Resume</button>
+      <?php else: ?>
+        <label class="sr-only" for="pause-min">Pause new orders for</label>
+        <select id="pause-min" name="minutes"><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hour</option></select>
+        <button class="btn btn-secondary btn-small" type="submit" title="Stop new orders for a while without closing">Pause orders</button>
+      <?php endif; ?>
+    </form>
+  <?php endif; ?>
   <form method="post" class="store-switch"<?= $stall['is_open'] ? ' data-confirm="Close the stall for new orders?"' : '' ?>>
     <?= csrf_field() ?>
     <input type="hidden" name="action" value="toggle_open">
     <?php if ($stall['is_open']): ?>
-      <span class="state<?= $stall['is_open_now'] ? '' : ' off' ?>"><span class="dot"></span><?= $stall['is_open_now'] ? 'Taking orders' : 'Outside opening hours' ?></span>
+      <span class="state<?= $stall['is_open_now'] ? '' : ' off' ?>"><span class="dot"></span><?= $stall['is_open_now'] ? 'Taking orders' : (!empty($stall['paused_until']) ? 'Paused' : 'Outside opening hours') ?></span>
       <input type="hidden" name="open" value="0">
       <button class="btn btn-danger btn-small" type="submit"><?= icon('power', 'icon-sm') ?>Close stall</button>
     <?php else: ?>
@@ -41,8 +63,10 @@ page_header('Order queue', ['poll' => '/api/status.php?scope=vendor', 'poll_ever
       <button class="btn btn-green btn-small" type="submit"><?= icon('power', 'icon-sm') ?>Open stall</button>
     <?php endif; ?>
   </form>
+  </div>
 </div>
 
+<div id="live-queue" data-live>
 <div class="grid grid-stats">
   <div class="stat s-amber"><div class="stat-label"><?= icon('receipt') ?>New &amp; waiting</div><div class="stat-value"><?= count($cols['Pending']) ?></div></div>
   <div class="stat s-blue"><div class="stat-label"><?= icon('chef') ?>Preparing</div><div class="stat-value"><?= count($cols['Preparing']) ?></div></div>
@@ -58,5 +82,6 @@ page_header('Order queue', ['poll' => '/api/status.php?scope=vendor', 'poll_ever
       <?php foreach ($cols[$key] as $o) { render_ticket($o); } ?>
     </section>
   <?php endforeach; ?>
+</div>
 </div>
 <?php page_footer();

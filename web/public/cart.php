@@ -114,7 +114,7 @@ page_header('Checkout');
     $total = array_sum(array_map(fn ($l) => (float) $l['line_total'], $items));
     $count = array_sum(array_map(fn ($l) => (int) $l['quantity'], $items));
     $allInStock = !in_array(0, array_map(fn ($l) => (int) $l['in_stock'], $items), true);
-    $slots = $stall['is_open_now'] ? pickup_slots($stall['closes_at']) : [];
+    $slots = $stall['is_open_now'] ? pickup_slots($stall) : [];
     $canCheckout = $stall['is_open_now'] && $allInStock && $slots && $activeCount < 3;
     $fid = 'co' . $vendorId;
 ?>
@@ -141,9 +141,11 @@ page_header('Checkout');
       </section>
 
       <?php if (!$stall['is_open_now']): ?>
-        <?= flash_html('info', 'This stall is closed right now, so these items cannot be ordered yet.') ?>
+        <?= flash_html('info', !empty($stall['paused_until'])
+            ? 'This stall is busy and takes new orders again at ' . fmt_time($stall['paused_until']) . '. Your cart is kept.'
+            : 'This stall is closed right now, so these items cannot be ordered yet.') ?>
       <?php elseif (!$slots): ?>
-        <?= flash_html('info', 'It is too close to closing time to order from this stall today.') ?>
+        <?= flash_html('info', 'No pickup times are left at this stall today: it is close to closing time, or every pickup time is full.') ?>
       <?php else: ?>
         <section class="step-card">
           <h3><span class="n">2</span>Pickup time</h3>
@@ -153,7 +155,7 @@ page_header('Checkout');
               <option value="<?= e($slot) ?>"><?= $i === 0 ? 'As soon as possible · ' : 'Today · ' ?><?= e(fmt_time($slot)) ?></option>
             <?php endforeach; ?>
           </select>
-          <p class="hint mt mb-0">Pickup is today only, at least 10 minutes from now and before the stall closes at <?= e(fmt_time(date('Y-m-d ') . $stall['closes_at'])) ?>.</p>
+          <p class="hint mt mb-0">Pickup is today only, at least <?= (int) $stall['prep_minutes'] ?> minutes from now and before the stall closes at <?= e(fmt_time(date('Y-m-d ') . $stall['closes_at'])) ?>.</p>
         </section>
 
         <section class="step-card">

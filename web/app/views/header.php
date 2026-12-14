@@ -40,8 +40,8 @@ $searchForm = function (string $cls) use ($q): string {
 <a class="skip" href="#main">Skip to content</a>
 <?php if ($shell === 'portal'):
     if ($role === 'vendor') {
-        $nav = [['/vendor/index.php', 'Order queue', 'list'], ['/vendor/menu.php', 'Menu & servings', 'utensils'], ['/vendor/sales.php', 'Sales', 'chart']];
-        $store = !empty($user['vendor_id']) ? db_row('SELECT stall_name, location, is_open, is_open_now FROM vw_stalls WHERE vendor_id = ?', [$user['vendor_id']]) : null;
+        $nav = [['/vendor/index.php', 'Order queue', 'list'], ['/vendor/history.php', 'Order history', 'history'], ['/vendor/menu.php', 'Menu & servings', 'utensils'], ['/vendor/sales.php', 'Sales', 'chart'], ['/vendor/settings.php', 'Stall settings', 'store']];
+        $store = !empty($user['vendor_id']) ? db_row('SELECT stall_name, location, is_open, is_open_now, paused_until FROM vw_stalls WHERE vendor_id = ?', [$user['vendor_id']]) : null;
     } else {
         $nav = [['/admin/index.php', 'Dashboard', 'grid'], ['/admin/orders.php', 'Live orders', 'bolt'], ['/admin/stalls.php', 'Stalls', 'store'], ['/admin/customers.php', 'Customers', 'users'], ['/admin/audit.php', 'Audit log', 'history']];
         $store = null;
@@ -56,7 +56,7 @@ $searchForm = function (string $cls) use ($q): string {
     <?php if ($store): ?>
       <div class="side-store">
         <strong><?= e($store['stall_name']) ?></strong>
-        <span class="row small"><?= $store['is_open_now'] ? '<span class="badge badge-open">Taking orders</span>' : '<span class="badge badge-closed">' . ($store['is_open'] ? 'Outside hours' : 'Closed') . '</span>' ?></span>
+        <span class="row small"><?= $store['is_open_now'] ? '<span class="badge badge-open">Taking orders</span>' : (!empty($store['paused_until']) ? '<span class="badge badge-low">Busy until ' . e(fmt_time($store['paused_until'])) . '</span>' : '<span class="badge badge-closed">' . ($store['is_open'] ? 'Outside hours' : 'Closed') . '</span>') ?></span>
       </div>
     <?php endif; ?>
     <div class="side-label">Menu</div>
