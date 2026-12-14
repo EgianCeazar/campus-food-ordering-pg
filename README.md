@@ -58,7 +58,7 @@ COMP 018 · Database Administration · Final Project · **Group 6**
 - Audit log written by database triggers, which cannot be edited or deleted
 
 **In the database (the focus of the course)**
-- 9 normalized core tables with keys, CHECK constraints and indexes, in their own `campus_food` schema
+- 10 normalized core tables with keys, CHECK constraints and indexes, in their own `campus_food` schema
 - Stored procedures (PL/pgSQL) as the only way the website changes data, with readable error messages
 - Triggers for business rules and auditing, and scheduled jobs with `pg_cron` (GCash auto-cancel, 5 AM stock reset)
 - Views for security and reporting, and least-privilege roles (the website can only CALL procedures and SELECT views)
