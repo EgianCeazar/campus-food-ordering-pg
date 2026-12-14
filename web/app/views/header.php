@@ -38,7 +38,7 @@ $searchForm = function (string $cls) use ($q): string {
 <body<?= $bodyAttrs ?>>
 <a class="skip" href="#main">Skip to content</a>
 <?php if (is_demo()): ?>
-<div class="demo-banner" role="note"><strong>Demo</strong> of a school project (PUP · COMP 018 · Group 6). No real food, orders or payments. Everything resets every night at <?= e($GLOBALS['CONFIG']['app']['demo_reset_at'] ?? '3:00 AM') ?>, so don't enter a real password or personal details.</div>
+<div class="demo-banner" role="note"><strong>Demo</strong> of a school project. No real food, orders or payments. Everything resets every night at <?= e($GLOBALS['CONFIG']['app']['demo_reset_at'] ?? '3:00 AM') ?>, so don't enter a real password or personal details.</div>
 <?php endif; ?>
 <?php if ($shell === 'portal'):
     if ($role === 'vendor') {
