@@ -88,13 +88,13 @@ function render_ticket(array $o, bool $showStall = false): void
       </div>
 
       <?php if ($status === 'Pending' && $gcash && !$paid && !$o['gcash_ref_no']): ?>
-        <div class="note">Waiting for the customer's GCash payment. Auto-cancels in <span class="countdown" data-deadline="<?= $deadline ?>"></span>.</div>
+        <div class="note">Waiting for the customer's GCash payment. Time left to pay: <span class="countdown" data-deadline="<?= $deadline ?>"></span>.</div>
       <?php elseif ($status === 'Pending' && $gcash && !$paid): ?>
         <div class="note">
           Check your GCash app for <strong><?= peso($o['total_amount']) ?></strong>
           · ref <strong><?= e($o['gcash_ref_no']) ?></strong> from <?= e($o['payer_mobile']) ?>.
           <?php if ($o['has_receipt']): ?><a href="<?= e(url('/receipt.php', ['order' => $id])) ?>" target="_blank" rel="noopener">View screenshot</a>.<?php endif; ?>
-          Auto-cancels in <span class="countdown" data-deadline="<?= $deadline ?>"></span>.
+          Time left: <span class="countdown" data-deadline="<?= $deadline ?>"></span>.
         </div>
       <?php endif; ?>
 

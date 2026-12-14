@@ -9,7 +9,7 @@ digraph DFD0 {
   sys [shape=box, style="rounded,filled", fillcolor="white", color="#7A0019", penwidth=2.5, fontsize=15, margin="0.4,0.3", label=<<B><FONT COLOR="#7A0019">0</FONT></B><BR/>Campus Food<BR/>Ordering System>];
   cust -> sys [label="registration, login,\ncart items, checkout request,\nGCash reference no., cancel request"];
   sys -> cust [label="menu, order confirmation,\norder status, receipt, errors"];
-  vend -> sys [label="menu changes, restock, stall open/close,\nGCash confirmation, cash received,\nstatus updates, cancellations"];
+  vend -> sys [label="menu changes, servings, photos, stall open/close,\nGCash confirmation, cash received,\nstatus updates, cancellations"];
   sys -> vend [label="order queue,\nstall sales report"];
   admin -> sys [label="menu CSV import, penalty waiver,\nstall management, report request"];
   sys -> admin [label="sales / peak-hour / no-show reports,\nsales CSV export, audit trail"];

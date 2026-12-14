@@ -272,6 +272,23 @@ CREATE INDEX idx_audit_record ON audit_log (table_name, record_id);
 CREATE INDEX idx_audit_time   ON audit_log (changed_at);
 COMMENT ON TABLE audit_log IS 'Append-only audit trail (no FK so history survives deletions)';
 
+-- 1.11 menu_item_photos: a photo a stall uploaded for one of its items (at
+--      most one per item). Kept in the database like the receipt images, so
+--      it survives a web server restart. Items without one keep the
+--      website's own photo (menu_items.image_path) or a drawing.
+CREATE TABLE menu_item_photos (
+    item_id      integer       NOT NULL,
+    mime_type    varchar(20)   NOT NULL,
+    image        bytea         NOT NULL,
+    uploaded_at  timestamp(0)  NOT NULL DEFAULT fn_now(),
+    CONSTRAINT pk_menu_item_photos   PRIMARY KEY (item_id),
+    CONSTRAINT fk_menu_item_photos   FOREIGN KEY (item_id) REFERENCES menu_items (item_id)
+                                     ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT ck_item_photos_mime   CHECK (mime_type IN ('image/jpeg', 'image/png', 'image/webp')),
+    CONSTRAINT ck_item_photos_size   CHECK (octet_length(image) BETWEEN 1 AND 2097152)   -- 2 MB
+);
+COMMENT ON TABLE menu_item_photos IS 'Food photos uploaded by the stalls';
+
 
 -- ---------------------------------------------------------------------
 -- 2. STORED FUNCTIONS
@@ -393,7 +410,7 @@ CREATE TRIGGER trg_users_audit AFTER UPDATE ON users
     FOR EACH ROW EXECUTE FUNCTION trgfn_users_audit();
 
 -- 3.4 AFTER INSERT/UPDATE on menu_items: audit new items added by a stall,
---     renames, removals, and price and availability changes. Rows loaded by
+--     renames, removals, picture, price and availability changes. Rows loaded by
 --     the system (sample data, CSV import) have no app user and are skipped.
 CREATE FUNCTION trgfn_menu_items_audit() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
@@ -413,6 +430,10 @@ BEGIN
     IF NEW.item_name IS DISTINCT FROM OLD.item_name THEN
         INSERT INTO audit_log (table_name, record_id, action, old_value, new_value, changed_by)
         VALUES ('menu_items', NEW.item_id, 'ITEM_RENAMED', OLD.item_name, NEW.item_name, fn_app_user());
+    END IF;
+    IF NEW.image_path IS DISTINCT FROM OLD.image_path THEN
+        INSERT INTO audit_log (table_name, record_id, action, old_value, new_value, changed_by)
+        VALUES ('menu_items', NEW.item_id, 'PICTURE_CHANGE', OLD.image_path, NEW.image_path, fn_app_user());
     END IF;
     IF NEW.price IS DISTINCT FROM OLD.price THEN
         INSERT INTO audit_log (table_name, record_id, action, old_value, new_value, changed_by)
@@ -550,6 +571,22 @@ CREATE TRIGGER trg_audit_log_no_change BEFORE UPDATE OR DELETE ON audit_log
     FOR EACH ROW EXECUTE FUNCTION trgfn_audit_log_readonly();
 CREATE TRIGGER trg_audit_log_no_truncate BEFORE TRUNCATE ON audit_log
     FOR EACH STATEMENT EXECUTE FUNCTION trgfn_audit_log_readonly();
+
+-- 3.12 AFTER INSERT/UPDATE/DELETE on menu_item_photos: audit new and
+--      removed food photos (logged against the menu item).
+CREATE FUNCTION trgfn_menu_item_photos_audit() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    INSERT INTO audit_log (table_name, record_id, action, old_value, new_value, changed_by)
+    VALUES ('menu_items',
+            CASE WHEN TG_OP = 'DELETE' THEN OLD.item_id ELSE NEW.item_id END,
+            CASE WHEN TG_OP = 'DELETE' THEN 'PHOTO_REMOVED' ELSE 'PHOTO_CHANGE' END,
+            CASE WHEN TG_OP = 'INSERT' THEN NULL ELSE OLD.mime_type || ', ' || octet_length(OLD.image) || ' bytes' END,
+            CASE WHEN TG_OP = 'DELETE' THEN NULL ELSE NEW.mime_type || ', ' || octet_length(NEW.image) || ' bytes' END,
+            fn_app_user());
+    RETURN NULL;
+END $$;
+CREATE TRIGGER trg_menu_item_photos_audit AFTER INSERT OR UPDATE OR DELETE ON menu_item_photos
+    FOR EACH ROW EXECUTE FUNCTION trgfn_menu_item_photos_audit();
 
 
 -- ---------------------------------------------------------------------
@@ -1297,7 +1334,7 @@ END $$;
 CREATE PROCEDURE sp_set_stock(
     p_item_id         integer,
     p_actor_id        integer,
-    p_stock_qty       integer,
+    p_stock_qty       integer,    -- NULL = keep
     p_daily_servings  integer)    -- NULL = keep
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = campus_food, pg_temp
 AS $$
@@ -1308,7 +1345,7 @@ BEGIN
     IF NOT FOUND OR NOT fn_can_manage_stall(p_actor_id, v_vendor) THEN
         RAISE EXCEPTION 'Menu item not found for your stall.' USING ERRCODE = '45000';
     END IF;
-    IF p_stock_qty IS NULL OR p_stock_qty < 0 OR p_stock_qty > 999 THEN
+    IF p_stock_qty < 0 OR p_stock_qty > 999 THEN
         RAISE EXCEPTION 'Servings left must be between 0 and 999.' USING ERRCODE = '45000';
     END IF;
     IF p_daily_servings IS NOT NULL AND (p_daily_servings < 0 OR p_daily_servings > 999) THEN
@@ -1316,7 +1353,7 @@ BEGIN
     END IF;
     PERFORM fn_set_app_user(p_actor_id);
     UPDATE menu_items
-       SET stock_qty      = p_stock_qty,
+       SET stock_qty      = COALESCE(p_stock_qty, stock_qty),
            daily_servings = COALESCE(p_daily_servings, daily_servings)
      WHERE item_id = p_item_id;
 END $$;
@@ -1461,6 +1498,73 @@ BEGIN
     UPDATE menu_items SET is_archived = true, is_available = false, stock_qty = 0
      WHERE item_id = p_item_id;
     DELETE FROM cart_items WHERE item_id = p_item_id;
+END $$;
+
+-- 4.25 Vendor uploads a food photo for an item (replaces the old one).
+--      PHP checks the file content first; the CHECK constraints are the
+--      last line of defence (type and size).
+CREATE PROCEDURE sp_set_item_photo(
+    p_item_id     integer,
+    p_actor_id    integer,
+    p_mime_type   varchar,
+    p_image_b64   text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = campus_food, pg_temp
+AS $$
+DECLARE
+    v_vendor integer;
+BEGIN
+    SELECT vendor_id INTO v_vendor FROM menu_items WHERE item_id = p_item_id AND NOT is_archived FOR UPDATE;
+    IF NOT FOUND OR NOT fn_can_manage_stall(p_actor_id, v_vendor) THEN
+        RAISE EXCEPTION 'Menu item not found for your stall.' USING ERRCODE = '45000';
+    END IF;
+    IF p_image_b64 IS NULL OR p_image_b64 = '' THEN
+        RAISE EXCEPTION 'Choose a photo to upload.' USING ERRCODE = '45000';
+    END IF;
+    PERFORM fn_set_app_user(p_actor_id);
+    BEGIN
+        INSERT INTO menu_item_photos (item_id, mime_type, image)
+        VALUES (p_item_id, p_mime_type, decode(p_image_b64, 'base64'))
+        ON CONFLICT (item_id) DO UPDATE
+           SET mime_type = EXCLUDED.mime_type, image = EXCLUDED.image, uploaded_at = fn_now();
+    EXCEPTION WHEN check_violation OR invalid_parameter_value THEN
+        RAISE EXCEPTION 'The photo must be a JPG, PNG or WebP image up to 2 MB.' USING ERRCODE = '45000';
+    END;
+END $$;
+
+-- 4.26 Vendor removes an uploaded photo; the item shows its default picture again.
+CREATE PROCEDURE sp_remove_item_photo(p_item_id integer, p_actor_id integer)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = campus_food, pg_temp
+AS $$
+DECLARE
+    v_vendor integer;
+BEGIN
+    SELECT vendor_id INTO v_vendor FROM menu_items WHERE item_id = p_item_id AND NOT is_archived FOR UPDATE;
+    IF NOT FOUND OR NOT fn_can_manage_stall(p_actor_id, v_vendor) THEN
+        RAISE EXCEPTION 'Menu item not found for your stall.' USING ERRCODE = '45000';
+    END IF;
+    PERFORM fn_set_app_user(p_actor_id);
+    DELETE FROM menu_item_photos WHERE item_id = p_item_id;
+END $$;
+
+-- 4.27 Vendor picks a picture from the website's own food photo library
+--      (public/uploads/menu). Any uploaded photo is removed so the chosen
+--      one shows. Only a plain file name in that folder is accepted.
+CREATE PROCEDURE sp_set_item_picture(p_item_id integer, p_actor_id integer, p_image_path varchar)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = campus_food, pg_temp
+AS $$
+DECLARE
+    v_vendor integer;
+BEGIN
+    SELECT vendor_id INTO v_vendor FROM menu_items WHERE item_id = p_item_id AND NOT is_archived FOR UPDATE;
+    IF NOT FOUND OR NOT fn_can_manage_stall(p_actor_id, v_vendor) THEN
+        RAISE EXCEPTION 'Menu item not found for your stall.' USING ERRCODE = '45000';
+    END IF;
+    IF p_image_path IS NOT NULL AND p_image_path !~ '^uploads/menu/[a-z0-9-]{1,60}\.(jpg|png|webp)$' THEN
+        RAISE EXCEPTION 'Choose one of the pictures shown.' USING ERRCODE = '45000';
+    END IF;
+    PERFORM fn_set_app_user(p_actor_id);
+    DELETE FROM menu_item_photos WHERE item_id = p_item_id;
+    UPDATE menu_items SET image_path = p_image_path WHERE item_id = p_item_id;
 END $$;
 
 
@@ -1631,13 +1735,15 @@ SELECT m.item_id,
        m.description,
        m.price,
        m.stock_qty AS servings_left,
-       m.image_path,
+       COALESCE('photo.php?item=' || ph.item_id || '&v=' || extract(epoch FROM ph.uploaded_at)::bigint,
+                m.image_path)                       AS image_path,
        (m.is_available AND m.stock_qty > 0 AND v.is_open
         AND fn_now()::time BETWEEN v.opens_at AND v.closes_at
         AND (v.paused_until IS NULL OR v.paused_until <= fn_now())) AS is_orderable
   FROM menu_items m
   JOIN vendors    v ON v.vendor_id   = m.vendor_id
   JOIN categories c ON c.category_id = m.category_id
+  LEFT JOIN menu_item_photos ph ON ph.item_id = m.item_id
  WHERE NOT m.is_archived;
 
 -- 6.3 Customer cart page
@@ -1843,9 +1949,12 @@ SELECT m.item_id,
        m.daily_servings,
        m.stock_qty,
        m.is_available,
-       m.image_path
+       COALESCE('photo.php?item=' || ph.item_id || '&v=' || extract(epoch FROM ph.uploaded_at)::bigint,
+                m.image_path)                       AS image_path,
+       (ph.item_id IS NOT NULL)            AS has_own_photo
   FROM menu_items m
   JOIN categories c ON c.category_id = m.category_id
+  LEFT JOIN menu_item_photos ph ON ph.item_id = m.item_id
  WHERE NOT m.is_archived;
 
 -- 6.15 Vendor order history: every order of a stall, finished ones included,
@@ -1920,6 +2029,17 @@ SELECT o.created_at::date                       AS sales_date,
   FROM orders o
  WHERE o.order_status = 'Completed'
  GROUP BY o.created_at::date, o.vendor_id, extract(hour FROM o.created_at);
+
+-- 6.20 Uploaded food photo of one item (base64 text; PHP decodes it).
+--      Menu photos are public, like the menu itself.
+CREATE VIEW vw_menu_item_photos AS
+SELECT ph.item_id,
+       ph.mime_type,
+       encode(ph.image, 'base64') AS image_base64,
+       ph.uploaded_at
+  FROM menu_item_photos ph
+  JOIN menu_items m ON m.item_id = ph.item_id
+ WHERE NOT m.is_archived;
 
 
 -- ---------------------------------------------------------------------
@@ -2200,7 +2320,7 @@ AS $$
 BEGIN
     ALTER TABLE audit_log DISABLE TRIGGER trg_audit_log_no_truncate;
     TRUNCATE audit_log, payment_receipts, payments, order_items, orders, cart_items,
-             menu_items, categories, vendors, users, web_sessions, rate_limits
+             menu_item_photos, menu_items, categories, vendors, users, web_sessions, rate_limits
              RESTART IDENTITY;
     ALTER TABLE audit_log ENABLE TRIGGER trg_audit_log_no_truncate;
     CALL sp_load_sample_data();
@@ -2297,6 +2417,7 @@ GRANT EXECUTE ON PROCEDURE
     sp_update_menu_item, sp_set_stall_open, sp_lift_penalty,
     sp_update_stall, sp_set_stock, sp_pause_stall, sp_set_order_limits,
     sp_add_menu_item, sp_edit_menu_item, sp_remove_menu_item,
+    sp_set_item_photo, sp_remove_item_photo, sp_set_item_picture,
     sp_session_read, sp_session_write, sp_session_touch,
     sp_session_destroy, sp_session_release, sp_session_gc,
     sp_rate_limit, sp_rate_limit_clear
@@ -2306,7 +2427,8 @@ GRANT SELECT ON
     vw_order_receipt, vw_vendor_order_queue, vw_payment_receipts, vw_audit_trail,
     vw_report_best_sellers, vw_report_peak_hours, vw_report_stall_revenue,
     vw_report_no_show_rate, vw_stalls, vw_vendor_menu, vw_vendor_order_history,
-    vw_categories, vw_pickup_slot_load, vw_report_item_sales_daily, vw_report_stall_hourly
+    vw_categories, vw_pickup_slot_load, vw_report_item_sales_daily, vw_report_stall_hourly,
+    vw_menu_item_photos
     TO app_web;
 
 -- 8.2 app_report: read-only access to the report views (e.g. for the
@@ -2348,4 +2470,5 @@ UNION ALL SELECT 'cart_items',  count(*) FROM cart_items
 UNION ALL SELECT 'orders',      count(*) FROM orders
 UNION ALL SELECT 'order_items', count(*) FROM order_items
 UNION ALL SELECT 'payments',    count(*) FROM payments
+UNION ALL SELECT 'menu_item_photos', count(*) FROM menu_item_photos
 UNION ALL SELECT 'audit_log',   count(*) FROM audit_log;

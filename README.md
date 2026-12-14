@@ -44,12 +44,14 @@ COMP 018 · Database Administration · Final Project · **Group 6**
 **For stall owners (vendors)**
 - Order board with columns for new, preparing and ready orders that updates itself, with a sound, a notification and a tab-title count when a new order comes in
 - Confirm GCash payments, record the cash handed over (change is computed), and mark no-shows
-- Add, edit and remove menu items; change prices; set today's servings, mark an item sold out, or add a new batch
+- Add, edit and remove menu items: name, category, price and servings per day; set today's servings left or mark an item sold out
+- Change an item's picture: upload the stall's own photo (JPG, PNG or WebP up to 2 MB) or pick one from the picture library
 - Open or close the stall, or pause new orders for 15 to 60 minutes during a rush
 - Order limits: the stall's own preparation time and a cap on orders per 10-minute pickup slot
 - Edit the stall's location, hours and GCash account (blocked while a customer may still be paying the old number)
 - Order history with search, filters and CSV export
 - Sales for any date range: best sellers, busiest hours, GCash/cash split and daily totals, with CSV exports
+- Works on phones, with a bottom tab bar and tables that turn into cards
 
 **For the cafeteria office (admin)**
 - Dashboard: sales per day and per stall, peak ordering hours, top items and no-show rates
@@ -62,7 +64,7 @@ COMP 018 · Database Administration · Final Project · **Group 6**
 - Triggers for business rules and auditing, and scheduled jobs with `pg_cron` (GCash auto-cancel, 5 AM stock reset)
 - Views for security and reporting, and least-privilege roles (the website can only CALL procedures and SELECT views)
 - Row locking so two students can never buy the last serving at the same time (see `concurrency_demo.sql`), and an advisory lock so two checkouts cannot both take the last place in a full pickup slot
-- Sessions, rate limits and receipt images are stored in the database too, so the web server keeps no files
+- Sessions, rate limits, receipt images and uploaded menu photos are stored in the database too, so the web server keeps no files
 
 ---
 
@@ -166,8 +168,8 @@ Browser ──► PHP pages (web/public) ──► role app_web ──► stored
 - **Same-day ordering in Philippine time (UTC+8):** cloud servers run on UTC, so every time comes from
   `fn_now()`, which converts to Asia/Manila. Pickup slots are at least 10 minutes ahead and before closing.
   Unpaid GCash orders cancel themselves after 15 minutes, and servings reset at 5 AM.
-- **No files on the web server:** PHP sessions, rate-limit counters and GCash receipt images are database
-  tables. Free hosts like Render wipe their disk on every restart, and nothing is lost.
+- **No files on the web server:** PHP sessions, rate-limit counters, GCash receipt images and the stalls' menu photos
+  are database tables. Free hosts like Render wipe their disk on every restart, and nothing is lost.
 
 The [report](Group6_FinalProject_DBA.docx) explains the design in full: the ERD, data flow diagrams, normalization,
 security, and backup and recovery. [web/README.md](web/README.md) maps every page to the procedures and views it uses.
@@ -176,7 +178,7 @@ security, and backup and recovery. [web/README.md](web/README.md) maps every pag
 
 The site was audited with the 17-category [vibe-check](https://github.com/benavlabs/vibe-check) web security checklist:
 secrets, database access, auth, access control, CSRF, headers, rate limiting, injection, XSS, payments, uploads and more.
-A scripted probe logs in as every role and tries the attacks (164 checks). Results and fixes:
+A scripted probe logs in as every role and tries the attacks (174 checks). Results and fixes:
 [security/AUDIT_SUMMARY.md](security/AUDIT_SUMMARY.md). To re-run the probe on a local copy: `node security/probe.mjs`.
 
 ---

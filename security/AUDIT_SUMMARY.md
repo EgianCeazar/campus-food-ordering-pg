@@ -2,7 +2,7 @@
 
 Date: 2026-12-14
 
-Method: the 17-category audit prompt from [benavlabs/vibe-check](https://github.com/benavlabs/vibe-check) (`AI-CHECKLIST.md`), run against this repository and the running site on `http://localhost:8080` backed by PostgreSQL 17. Supabase/RLS questions were mapped to the PostgreSQL role privileges (the site connects as its own role, not through Supabase's API), and Stripe webhooks to the GCash payment flow. Findings were confirmed with a scripted probe that logs in as each sample role and tries the attacks (two-account tests, injection strings, forged requests, disguised uploads): **164 checks, 0 failing after the fixes**.
+Method: the 17-category audit prompt from [benavlabs/vibe-check](https://github.com/benavlabs/vibe-check) (`AI-CHECKLIST.md`), run against this repository and the running site on `http://localhost:8080` backed by PostgreSQL 17. Supabase/RLS questions were mapped to the PostgreSQL role privileges (the site connects as its own role, not through Supabase's API), and Stripe webhooks to the GCash payment flow. Findings were confirmed with a scripted probe that logs in as each sample role and tries the attacks (two-account tests, injection strings, forged requests, disguised uploads): **174 checks, 0 failing after the fixes**.
 
 ## Results
 
@@ -81,7 +81,8 @@ None rated CRITICAL. The most serious finding was **RATE_LIMITING (HIGH)**: the 
 
 **FILE_UPLOADS**
 
-- If the server has GD, consider re-encoding receipts.
+- If the server has GD, consider re-encoding receipts and menu photos.
+- Menu photos get the same checks as receipts: the content must really be a JPG, PNG or WebP image (checked with `getimagesize`, not the file name), up to 2 MB, stored in the database (table `menu_item_photos`) and served by `photo.php` with `nosniff`. A stall can only change its own items, and a picked library picture must be one of the files in `uploads/menu/` (checked by the page and again by `sp_set_item_picture`). Uploads are turned off in the public demo; picking a library picture still works.
 
 **ERROR_HANDLING**
 

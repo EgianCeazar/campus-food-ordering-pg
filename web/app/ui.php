@@ -154,8 +154,9 @@ function food_art(string $category, string $class = 'art'): string
 /** Menu photo when the file exists, else the category illustration. */
 function item_visual(?string $path, string $category, string $name): string
 {
-    if ($path && !str_contains($path, '..') && is_file(PUBLIC_DIR . '/' . $path)) {
-        return '<img class="photo" src="' . e(url($path)) . '" alt="' . e($name) . '" loading="lazy">';
+    $src = photo_url($path);
+    if ($src !== null) {
+        return '<img class="photo" src="' . e($src) . '" alt="' . e($name) . '" loading="lazy">';
     }
     return food_art($category);
 }
@@ -230,10 +231,33 @@ function stall_summaries(): array
     return $cache = $out;
 }
 
-/** Public URL of a menu photo, or null when the file is not there. */
+/**
+ * Public URL of a menu photo, or null when there is none. The views give
+ * either a file in the photo library (uploads/menu/...) or, for a photo the
+ * stall uploaded, "photo.php?item=ID&v=TIME" (served from the database).
+ */
 function photo_url(?string $path): ?string
 {
-    return ($path && !str_contains($path, '..') && is_file(PUBLIC_DIR . '/' . $path)) ? url($path) : null;
+    if (!$path) {
+        return null;
+    }
+    if (preg_match('/^photo\.php\?item=(\d+)&v=(\d+)$/', $path, $m)) {
+        return url('/photo.php', ['item' => $m[1], 'v' => $m[2]]);
+    }
+    return (!str_contains($path, '..') && is_file(PUBLIC_DIR . '/' . $path)) ? url($path) : null;
+}
+
+/** The food photo library: file name => URL path, for the stall's picture picker. */
+function photo_library(): array
+{
+    $out = [];
+    foreach (glob(PUBLIC_DIR . '/uploads/menu/*') ?: [] as $file) {
+        $name = basename($file);
+        if (preg_match('/^[a-z0-9-]{1,60}\.(jpg|png|webp)$/', $name)) {
+            $out['uploads/menu/' . $name] = ucwords(str_replace('-', ' ', pathinfo($name, PATHINFO_FILENAME)));
+        }
+    }
+    return $out;
 }
 
 /** item_id => image_path for every menu item (one query per request). */

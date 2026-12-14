@@ -21,7 +21,7 @@ digraph DFD1 {
   subgraph cluster_p6 { style="rounded,dashed"; color="#cccccc"; label=""; margin=14;
   p6 [shape=box, style="rounded,filled", fillcolor="white", color="#7A0019", penwidth=2, label=<<TABLE BORDER="0" CELLSPACING="0" CELLPADDING="3"><TR><TD><B><FONT COLOR="#7A0019">6.0</FONT></B></TD></TR><TR><TD>Maintain Menu<BR/>&amp; Stalls</TD></TR></TABLE>>];
   vend_24 [shape=box, style="filled", fillcolor="#F2C300", color="#333333", penwidth=1.5, label="Vendor", fontsize=13, margin="0.25,0.15"];
-  vend_24 -> p6 [label="price, restock, open/close"];
+  vend_24 -> p6 [label="menu, servings, photo, open/close"];
   admin_25 [shape=box, style="filled", fillcolor="#F2C300", color="#333333", penwidth=1.5, label="Administrator", fontsize=13, margin="0.25,0.15"];
   admin_25 -> p6 [label="menu CSV file"];
   clock_26 [shape=box, style="filled", fillcolor="#F2C300", color="#333333", penwidth=1.5, label="System Clock", fontsize=13, margin="0.25,0.15"];

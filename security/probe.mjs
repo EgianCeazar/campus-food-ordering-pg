@@ -108,8 +108,6 @@ log('SETUP', !!juanOrder, 'Juan places a GCash order at Night Owl', `order ${jua
     log('ACCESS', true, `Vendor Ben "${a}" on Night Owl's order`, await ben.flash('/vendor/index.php'));
   }
   await ben.refreshCsrf('/vendor/menu.php');
-  r = await ben.post('/vendor/menu.php', { action: 'price', item_id: '29', price: '1' }); log('ACCESS', true, "Vendor Ben changes Night Owl's price", await ben.flash('/vendor/menu.php'));
-  r = await ben.post('/vendor/menu.php', { action: 'restock', item_id: '29', qty: '30' }); log('ACCESS', true, "Vendor Ben restocks Night Owl's item", await ben.flash('/vendor/menu.php'));
   // Stall-owner tools: every one must refuse another stall's item.
   const refused = (t) => /not found|cannot manage/i.test(t);
   for (const [action, extra, label] of [
@@ -120,6 +118,36 @@ log('SETUP', !!juanOrder, 'Juan places a GCash order at Night Owl', `order ${jua
     r = await ben.post('/vendor/menu.php', { action, item_id: '29', ...extra });
     const fl = await ben.flash('/vendor/menu.php');
     log('ACCESS', refused(fl), `Vendor Ben ${label} Night Owl's item`, fl);
+  }
+  // Menu pictures: another stall's item, paths outside the picture library,
+  // uploads in the public demo, and photo.php with bad ids.
+  for (const [action, extra, label] of [['picture', { image_path: 'uploads/menu/adobo.jpg' }, "changes the picture of"], ['unphoto', {}, "removes the photo of"]]) {
+    r = await ben.post('/vendor/menu.php', { action, item_id: '29', ...extra });
+    const fl = await ben.flash('/vendor/menu.php');
+    log('PHOTOS', refused(fl), `Vendor Ben ${label} Night Owl's item`, fl);
+  }
+  const own = (await ben.get('/vendor/menu.php')).text_.match(/menu\.php\?edit=(\d+)/)?.[1] ?? '0';
+  for (const bad of ['../../config.php', 'uploads/menu/../../config.php', 'https://evil.example/x.jpg', 'uploads/menu/nope.jpg']) {
+    r = await ben.post('/vendor/menu.php', { action: 'picture', item_id: own, image_path: bad });
+    const fl = await ben.flash('/vendor/menu.php');
+    log('PHOTOS', /Choose one of the pictures/.test(fl), `Picture path outside the library: ${bad}`, fl);
+  }
+  {
+    const img = await (await fetch(BASE + '/uploads/menu/adobo.jpg')).blob();
+    const fd = new FormData(); fd.append('csrf', ben.csrf); fd.append('action', 'photo'); fd.append('item_id', own); fd.append('photo', img, 'a.jpg');
+    await fetch(BASE + '/vendor/menu.php', { method: 'POST', body: fd, redirect: 'manual', headers: { cookie: ben.cookie() } });
+    const fl = await ben.flash('/vendor/menu.php');
+    log('PHOTOS', /turned off in the public demo|New photo saved/.test(fl), 'Photo upload: off in the demo, a real image accepted otherwise', fl);
+  }
+  {
+    const fd = new FormData(); fd.append('csrf', ben.csrf); fd.append('action', 'photo'); fd.append('item_id', own);
+    fd.append('photo', new Blob(['<?php system($_GET["c"]); ?>'], { type: 'image/jpeg' }), 'shell.php.jpg');
+    await fetch(BASE + '/vendor/menu.php', { method: 'POST', body: fd, redirect: 'manual', headers: { cookie: ben.cookie() } });
+    const fl = await ben.flash('/vendor/menu.php');
+    log('PHOTOS', /turned off in the public demo|must be a JPG, PNG or WebP/.test(fl), 'Photo upload: PHP disguised as JPG refused', fl);
+  }
+  for (const p of ['/photo.php?item=99999', '/photo.php?item=abc', '/photo.php', "/photo.php?item=1'--"]) {
+    const pr = await fetch(BASE + p); log('PHOTOS', pr.status === 404, `photo.php refuses ${p}`, String(pr.status));
   }
 }
 {

@@ -30,12 +30,13 @@ On the first login of each sample account, the site re-hashes its password with 
 |---|---|---|
 | `login.php`, `register.php`, `account.php` | `sp_get_login`, `sp_register_user`, `sp_change_password` | `vw_user_profile` |
 | `index.php`, `stall.php` | `sp_add_to_cart` | `vw_stalls`, `vw_public_menu`, `vw_vendor_menu` |
+| `photo.php` (a stall's uploaded menu photo) | | `vw_menu_item_photos` |
 | `cart.php` | `sp_add_to_cart`, `sp_remove_from_cart`, `sp_checkout` | `vw_customer_cart`, `vw_stalls`, `vw_user_profile`, `vw_pickup_slot_load` |
 | `orders.php`, `order.php` | `sp_submit_gcash`, `sp_cancel_order` | `vw_customer_orders`, `vw_order_receipt` |
 | `receipt.php` | | `vw_payment_receipts` |
 | `vendor/index.php` | `sp_confirm_gcash`, `sp_update_order_status`, `sp_collect_cash`, `sp_cancel_order`, `sp_set_stall_open`, `sp_pause_stall` | `vw_vendor_order_queue`, `vw_report_stall_revenue` |
 | `vendor/history.php` | | `vw_vendor_order_history` |
-| `vendor/menu.php` | `sp_add_menu_item`, `sp_edit_menu_item`, `sp_remove_menu_item`, `sp_update_menu_item`, `sp_set_stock`, `sp_restock_item` | `vw_vendor_menu`, `vw_categories` |
+| `vendor/menu.php` | `sp_add_menu_item`, `sp_edit_menu_item`, `sp_remove_menu_item`, `sp_update_menu_item`, `sp_set_stock`, `sp_set_item_photo`, `sp_remove_item_photo`, `sp_set_item_picture` | `vw_vendor_menu`, `vw_categories` |
 | `vendor/sales.php` | | `vw_report_stall_revenue`, `vw_report_item_sales_daily`, `vw_report_stall_hourly`, `vw_report_no_show_rate` |
 | `vendor/settings.php` | `sp_pause_stall`, `sp_set_order_limits`, `sp_update_stall` | `vw_stalls`, `vw_vendor_order_queue` |
 | `admin/index.php` | | all four `vw_report_*` views |

@@ -40,13 +40,17 @@ $searchForm = function (string $cls) use ($q): string {
 <a class="skip" href="#main">Skip to content</a>
 <?php if ($shell === 'portal'):
     if ($role === 'vendor') {
-        $nav = [['/vendor/index.php', 'Order queue', 'list'], ['/vendor/history.php', 'Order history', 'history'], ['/vendor/menu.php', 'Menu & servings', 'utensils'], ['/vendor/sales.php', 'Sales', 'chart'], ['/vendor/settings.php', 'Stall settings', 'store']];
+        $nav = [['/vendor/index.php', 'Order queue', 'list', 'Queue'], ['/vendor/history.php', 'Order history', 'history', 'History'], ['/vendor/menu.php', 'Menu & servings', 'utensils', 'Menu'], ['/vendor/sales.php', 'Sales', 'chart', 'Sales'], ['/vendor/settings.php', 'Stall settings', 'store', 'Settings']];
         $store = !empty($user['vendor_id']) ? db_row('SELECT stall_name, location, is_open, is_open_now, paused_until FROM vw_stalls WHERE vendor_id = ?', [$user['vendor_id']]) : null;
     } else {
-        $nav = [['/admin/index.php', 'Dashboard', 'grid'], ['/admin/orders.php', 'Live orders', 'bolt'], ['/admin/stalls.php', 'Stalls', 'store'], ['/admin/customers.php', 'Customers', 'users'], ['/admin/audit.php', 'Audit log', 'history']];
+        $nav = [['/admin/index.php', 'Dashboard', 'grid', 'Home'], ['/admin/orders.php', 'Live orders', 'bolt', 'Orders'], ['/admin/stalls.php', 'Stalls', 'store', 'Stalls'], ['/admin/customers.php', 'Customers', 'users', 'Customers'], ['/admin/audit.php', 'Audit log', 'history', 'Audit']];
         $store = null;
     }
-    $nav[] = ['/account.php', 'Account', 'user'];
+    $tabs = $nav;   // the phone tab bar: the five main pages (Account sits in the top bar)
+    $nav[] = ['/account.php', 'Account', 'user', 'Account'];
+    $storeBadge = !$store ? '' : ($store['is_open_now'] ? '<span class="badge badge-open">Taking orders</span>'
+        : (!empty($store['paused_until']) ? '<span class="badge badge-low">Busy until ' . e(fmt_time($store['paused_until'])) . '</span>'
+        : '<span class="badge badge-closed">' . ($store['is_open'] ? 'Outside hours' : 'Closed') . '</span>'));
     $logout = '<form method="post" action="' . e(url('/logout.php')) . '">' . csrf_field()
         . '<button type="submit" class="btn btn-ghost btn-icon" title="Log out" aria-label="Log out">' . icon('logout') . '</button></form>';
 ?>
@@ -56,12 +60,12 @@ $searchForm = function (string $cls) use ($q): string {
     <?php if ($store): ?>
       <div class="side-store">
         <strong><?= e($store['stall_name']) ?></strong>
-        <span class="row small"><?= $store['is_open_now'] ? '<span class="badge badge-open">Taking orders</span>' : (!empty($store['paused_until']) ? '<span class="badge badge-low">Busy until ' . e(fmt_time($store['paused_until'])) . '</span>' : '<span class="badge badge-closed">' . ($store['is_open'] ? 'Outside hours' : 'Closed') . '</span>') ?></span>
+        <span class="row small"><?= $storeBadge ?></span>
       </div>
     <?php endif; ?>
     <div class="side-label">Menu</div>
     <nav class="side-nav" aria-label="Main">
-      <?php foreach ($nav as [$href, $label, $ic]): ?>
+      <?php foreach ($nav as [$href, $label, $ic, $short]): ?>
         <a href="<?= e(url($href)) ?>"<?= $active($href) ?>><?= icon($ic) ?><?= e($label) ?></a>
       <?php endforeach; ?>
     </nav>
@@ -73,11 +77,22 @@ $searchForm = function (string $cls) use ($q): string {
   </aside>
   <div class="portal-main">
     <header class="portal-top">
-      <div class="bar1"><?= $brand ?><?= $logout ?></div>
+      <div class="bar1"><?= $brand ?>
+        <div class="top-right">
+          <?php if ($store): ?><span class="top-status"><?= $storeBadge ?></span><?php endif; ?>
+          <a href="<?= e(url('/account.php')) ?>" class="avatar" title="Account" aria-label="Account"><?= e(initials($user['full_name'])) ?></a>
+          <?= $logout ?>
+        </div>
+      </div>
       <nav aria-label="Main">
         <?php foreach ($nav as [$href, $label]): ?><a href="<?= e(url($href)) ?>"<?= $active($href) ?>><?= e($label) ?></a><?php endforeach; ?>
       </nav>
     </header>
+    <nav class="portal-tabbar" aria-label="Main (phone)">
+      <?php foreach ($tabs as [$href, $label, $ic, $short]): ?>
+        <a href="<?= e(url($href)) ?>"<?= $active($href) ?> aria-label="<?= e($label) ?>"><?= icon($ic) ?><?= e($short) ?></a>
+      <?php endforeach; ?>
+    </nav>
     <main id="main" class="portal-content">
 <?php foreach ($flashes as $f) { echo flash_html($f['type'], $f['message']); } ?>
 <?php elseif ($shell === 'auth'): ?>

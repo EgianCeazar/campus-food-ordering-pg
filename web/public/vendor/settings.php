@@ -47,7 +47,7 @@ page_header('Stall settings');
 
 <div class="grid grid-2">
   <section class="card">
-    <h2>Busy? Pause new orders</h2>
+    <h2>Pause new orders</h2>
     <?php if (!empty($stall['paused_until'])): ?>
       <p><span class="badge badge-low">Paused</span> No new orders until <strong><?= e(fmt_time($stall['paused_until'])) ?></strong>. Orders already placed stay in your queue.</p>
       <form method="post">
@@ -56,12 +56,12 @@ page_header('Stall settings');
         <button class="btn btn-green" type="submit"><?= icon('power', 'icon-sm') ?>Take orders again now</button>
       </form>
     <?php else: ?>
-      <p class="muted">Stops new orders for a while without closing the stall, for example during a rush. Ordering starts again by itself.</p>
-      <form method="post" class="row">
+      <p class="muted">Busy with a rush? Stop new orders for a while without closing the stall. Ordering starts again by itself.</p>
+      <form method="post" class="pause-options">
         <?= csrf_field() ?>
         <input type="hidden" name="action" value="pause">
-        <?php foreach ([15, 30, 60] as $m): ?>
-          <button class="btn btn-secondary" type="submit" name="minutes" value="<?= $m ?>">Pause <?= $m ?> min</button>
+        <?php foreach ([15 => '15 min', 30 => '30 min', 60 => '1 hour'] as $m => $txt): ?>
+          <button class="btn btn-secondary" type="submit" name="minutes" value="<?= $m ?>"><?= e($txt) ?></button>
         <?php endforeach; ?>
       </form>
     <?php endif; ?>
@@ -98,6 +98,7 @@ page_header('Stall settings');
 
 <section class="card mt">
   <h2>Stall details</h2>
+  <p class="small muted">The stall name is set by the cafeteria office.</p>
   <form method="post">
     <?= csrf_field() ?>
     <input type="hidden" name="action" value="details">
@@ -113,6 +114,7 @@ page_header('Stall settings');
       <div class="field">
         <label for="closes">Closes at</label>
         <input id="closes" name="closes_at" type="time" required value="<?= e($hm($stall['closes_at'])) ?>">
+        <p class="hint">Open all day? Use 12:00 AM to 11:59 PM.</p>
       </div>
     </div>
     <div class="field-row">
@@ -132,6 +134,5 @@ page_header('Stall settings');
     <?php endif; ?>
     <button class="btn" type="submit">Save details</button>
   </form>
-  <p class="small muted mt">The stall name is set by the cafeteria office. For 24-hour stalls use 00:00 to 23:59.</p>
 </section>
 <?php page_footer();

@@ -61,24 +61,26 @@ page_header('Sales');
   </div>
 </div>
 
+<nav class="tabs" aria-label="Date range">
+  <?php foreach ($presets as $key => [$name]): ?>
+    <a href="<?= e($link(['range' => $key])) ?>"<?= $range === (string) $key ? ' class="active" aria-current="page"' : '' ?>><?= e($name) ?></a>
+  <?php endforeach; ?>
+  <a href="#range-from"<?= $range === 'custom' ? ' class="active" aria-current="page"' : '' ?>>Custom</a>
+</nav>
+
 <form method="get" class="card filter-bar">
-  <div class="range-presets" role="group" aria-label="Quick ranges">
-    <?php foreach ($presets as $key => [$name]): ?>
-      <a class="btn btn-small <?= $range === (string) $key ? '' : 'btn-secondary' ?>" href="<?= e($link(['range' => $key])) ?>"<?= $range === (string) $key ? ' aria-current="page"' : '' ?>><?= e($name) ?></a>
-    <?php endforeach; ?>
-  </div>
   <div class="field">
-    <label for="from">From</label>
-    <input id="from" name="from" type="date" value="<?= e($from) ?>" max="<?= e($today) ?>">
+    <label for="range-from">From</label>
+    <input id="range-from" name="from" type="date" value="<?= e($from) ?>" max="<?= e($today) ?>">
   </div>
   <div class="field">
     <label for="to">To</label>
     <input id="to" name="to" type="date" value="<?= e($to) ?>" max="<?= e($today) ?>">
   </div>
-  <div class="field"><button class="btn btn-secondary" type="submit">Show</button></div>
+  <div class="field span-2"><button class="btn" type="submit"><?= icon('calendar', 'icon-sm') ?>Apply</button></div>
 </form>
 
-<div class="grid grid-stats mt">
+<div class="grid grid-stats">
   <div class="stat s-brand"><div class="stat-label"><?= icon('chart') ?>Sales</div><div class="stat-value"><?= peso($sales) ?></div><div class="small muted"><?= peso($days ? $sales / $days : 0) ?> a day on average</div></div>
   <div class="stat s-blue"><div class="stat-label"><?= icon('receipt') ?>Orders picked up</div><div class="stat-value"><?= $orders ?></div><div class="small muted"><?= peso($orders ? $sales / $orders : 0) ?> per order on average</div></div>
   <div class="stat s-green"><div class="stat-label"><?= icon('wallet') ?>GCash / cash</div><div class="stat-value"><?= $sales > 0 ? round(100 * $gcash / $sales) : 0 ?>%</div><div class="small muted">GCash <?= peso($gcash) ?> · cash <?= peso($sales - $gcash) ?></div></div>
@@ -87,7 +89,7 @@ page_header('Sales');
 
 <div class="grid grid-2 mt">
   <section class="card">
-    <div class="spread"><h2>Best sellers</h2><a class="small" href="<?= e($link($here + ['export' => 'items'])) ?>"><?= icon('download', 'icon-sm') ?>CSV</a></div>
+    <div class="card-head"><h2>Best sellers</h2><a class="btn btn-secondary btn-small" href="<?= e($link($here + ['export' => 'items'])) ?>"><?= icon('download', 'icon-sm') ?>CSV</a></div>
     <div class="table-wrap">
       <table>
         <thead><tr><th>#</th><th>Item</th><th class="num">Sold</th><th class="num">Revenue</th></tr></thead>
@@ -101,7 +103,7 @@ page_header('Sales');
     </div>
   </section>
   <section class="card">
-    <h2>Busiest hours</h2>
+    <div class="card-head"><h2>Busiest hours</h2></div>
     <p class="small muted">Picked-up orders by the hour they were placed.</p>
     <?= $hours
         ? bar_rows($hours, 'hour_of_day', 'orders', fn ($h) => date('g A', mktime((int) $h, 0)), fn ($v) => $v . ' order' . ((int) $v === 1 ? '' : 's'))
@@ -110,13 +112,13 @@ page_header('Sales');
 </div>
 
 <section class="card mt">
-  <div class="spread"><h2>Daily sales</h2><a class="small" href="<?= e($link($here + ['export' => 'daily'])) ?>"><?= icon('download', 'icon-sm') ?>CSV</a></div>
-  <div class="table-wrap">
+  <div class="card-head"><h2>Daily sales</h2><a class="btn btn-secondary btn-small" href="<?= e($link($here + ['export' => 'daily'])) ?>"><?= icon('download', 'icon-sm') ?>CSV</a></div>
+  <div class="table-wrap table-stack">
     <table>
       <thead><tr><th>Date</th><th class="num">Orders</th><th class="num">GCash</th><th class="num">Cash</th><th class="num">Total</th></tr></thead>
       <tbody>
       <?php foreach ($daily as $r): ?>
-        <tr><td class="nowrap"><?= e(date('D, M j', strtotime($r['sales_date']))) ?></td><td class="num"><?= (int) $r['completed_orders'] ?></td><td class="num"><?= peso($r['gcash_sales']) ?></td><td class="num"><?= peso($r['cash_sales']) ?></td><td class="num"><strong><?= peso($r['total_sales']) ?></strong></td></tr>
+        <tr><td class="nowrap ts-main"><?= e(date('D, M j', strtotime($r['sales_date']))) ?></td><td class="num ts-meta" data-label="Orders"><?= (int) $r['completed_orders'] ?></td><td class="num ts-meta" data-label="GCash"><?= peso($r['gcash_sales']) ?></td><td class="num ts-meta" data-label="Cash"><?= peso($r['cash_sales']) ?></td><td class="num ts-end"><strong><?= peso($r['total_sales']) ?></strong></td></tr>
       <?php endforeach; ?>
       <?php if (!$daily): ?><tr><td colspan="5" class="muted">No sales in this period.</td></tr><?php endif; ?>
       </tbody>
