@@ -39,7 +39,7 @@ $searchForm = function (string $cls) use ($q): string {
 <a class="skip" href="#main">Skip to content</a>
 <?php if (is_demo()): ?>
 <details class="demo-banner" id="demo-banner" role="note"<?= (($_COOKIE['demo_banner'] ?? '') === 'closed') ? '' : ' open' ?>>
-<summary><strong>Demo</strong> of a school project.<span class="demo-banner__hint" aria-hidden="true"></span></summary>
+<summary>This is a school project.<span class="demo-banner__hint" aria-hidden="true"></span></summary>
 <p>No real food, orders or payments. Everything resets every night at <?= e($GLOBALS['CONFIG']['app']['demo_reset_at'] ?? '3:00 AM') ?>, so don't enter a real password or personal details.</p>
 </details>
 <?php endif; ?>
