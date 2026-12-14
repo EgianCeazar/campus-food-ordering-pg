@@ -1,0 +1,19 @@
+digraph DFD0 {
+  graph [rankdir=LR, splines=spline, nodesep=0.45, ranksep=1.3, pad=0.4, fontname="Arial", bgcolor="white"];
+  node  [fontname="Arial", fontsize=12];
+  edge  [fontname="Arial", fontsize=9.5, color="#444444", arrowsize=0.8, fontcolor="#222222"];
+  cust [shape=box, style="filled", fillcolor="#F2C300", color="#333333", penwidth=1.5, label="Customer\n(Student / Staff)", fontsize=13, margin="0.25,0.15"];
+  vend [shape=box, style="filled", fillcolor="#F2C300", color="#333333", penwidth=1.5, label="Vendor\n(Stall Staff)", fontsize=13, margin="0.25,0.15"];
+  admin [shape=box, style="filled", fillcolor="#F2C300", color="#333333", penwidth=1.5, label="Administrator\n(Cafeteria Office)", fontsize=13, margin="0.25,0.15"];
+  clock [shape=box, style="filled", fillcolor="#F2C300", color="#333333", penwidth=1.5, label="System Clock\n(pg_cron scheduled jobs)", fontsize=13, margin="0.25,0.15"];
+  sys [shape=box, style="rounded,filled", fillcolor="white", color="#7A0019", penwidth=2.5, fontsize=15, margin="0.4,0.3", label=<<B><FONT COLOR="#7A0019">0</FONT></B><BR/>Campus Food<BR/>Ordering System>];
+  cust -> sys [label="registration, login,\ncart items, checkout request,\nGCash reference no., cancel request"];
+  sys -> cust [label="menu, order confirmation,\norder status, receipt, errors"];
+  vend -> sys [label="menu changes, restock, stall open/close,\nGCash confirmation, cash received,\nstatus updates, cancellations"];
+  sys -> vend [label="order queue,\nstall sales report"];
+  admin -> sys [label="menu CSV import, penalty waiver,\nstall management, report request"];
+  sys -> admin [label="sales / peak-hour / no-show reports,\nsales CSV export, audit trail"];
+  clock -> sys [label="every minute: GCash timeout check\n5:00 AM: daily stock reset"];
+  { rank=same; cust; clock; }
+  { rank=same; vend; admin; }
+}

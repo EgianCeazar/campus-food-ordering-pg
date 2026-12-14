@@ -1,0 +1,9 @@
+stall_name,category_name,item_name,description,price,daily_servings
+Kuya Ben's Silogan,Silog Meals,Cornsilog,"Corned beef, garlic rice and egg",80.00,30
+Kuya Ben's Silogan,Silog Meals,Spamsilog,"Luncheon meat, garlic rice and egg",85.00,25
+Lola Nena's Lutong Bahay,Rice Meals,Bicol Express with Rice,Pork in spicy coconut milk with rice,90.00,20
+Mang Tonyo's Pancitan,Noodles & Pasta,Sotanghon Guisado,Stir-fried glass noodles,55.00,25
+Sip & Snack Kiosk,Drinks,Buko Juice,Fresh young coconut juice,35.00,40
+Halo-Halo Corner,Desserts,Ube Halaya,Purple yam jam cup,40.00,20
+Kuya Ben's Silogan,Silog Meals,Tapsilog,Duplicate of an existing item,85.00,40
+Unknown Stall,Snacks,Kwek-Kwek,Orange battered quail eggs,25.00,50

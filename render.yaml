@@ -1,0 +1,32 @@
+# Render Blueprint: one free web service built from the Dockerfile.
+# Render -> New -> Blueprint -> pick this repository. It asks for the values
+# marked "sync: false" (copy them from Supabase, see docs/DEPLOY.md).
+services:
+  - type: web
+    name: campus-food
+    runtime: docker
+    plan: free
+    region: singapore          # closest to Supabase's Singapore region and to the Philippines
+    healthCheckPath: /health.txt     # a static file: checks Apache without opening a session
+    autoDeploy: true
+    envVars:
+      - key: DB_HOST           # Supabase "Session pooler" host, e.g. aws-0-ap-southeast-1.pooler.supabase.com
+        sync: false
+      - key: DB_PORT
+        value: "5432"
+      - key: DB_NAME
+        value: postgres
+      - key: DB_USER           # app_web.<project ref>, e.g. app_web.abcdefghijklmnop
+        sync: false
+      - key: DB_PASSWORD       # the password you gave app_web with ALTER ROLE
+        sync: false
+      - key: DB_SSLMODE
+        value: require
+      - key: APP_HTTPS
+        value: "true"
+      - key: APP_TRUST_PROXY
+        value: "true"
+      - key: APP_DEMO          # "true" for the public demo (banner, sample logins, nightly reset)
+        value: "true"
+      - key: APP_DEMO_RESET_AT
+        value: "3:00 AM"

@@ -1,0 +1,102 @@
+digraph DFD1 {
+  graph [rankdir=LR, newrank=true, ordering=in, splines=spline, nodesep=0.25, ranksep=1.0, pad=0.4, fontname="Arial", bgcolor="white"];
+  node  [fontname="Arial", fontsize=12];
+  edge  [fontname="Arial", fontsize=9.5, color="#444444", arrowsize=0.8, fontcolor="#222222"];
+  subgraph cluster_p7 { style="rounded,dashed"; color="#cccccc"; label=""; margin=14;
+  p7 [shape=box, style="rounded,filled", fillcolor="white", color="#7A0019", penwidth=2, label=<<TABLE BORDER="0" CELLSPACING="0" CELLPADDING="3"><TR><TD><B><FONT COLOR="#7A0019">7.0</FONT></B></TD></TR><TR><TD>Generate<BR/>Reports</TD></TR></TABLE>>];
+  admin_29 [shape=box, style="filled", fillcolor="#F2C300", color="#333333", penwidth=1.5, label="Administrator", fontsize=13, margin="0.25,0.15"];
+  admin_29 -> p7 [label="report request"];
+  admin_29 -> p7 [label="reports, sales CSV", dir=back];
+  vend_30 [shape=box, style="filled", fillcolor="#F2C300", color="#333333", penwidth=1.5, label="Vendor", fontsize=13, margin="0.25,0.15"];
+  vend_30 -> p7 [label="stall sales dashboard", dir=back];
+  d4_31 [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" COLOR="#555555" SIDES="TB"><TR><TD BGCOLOR="#FBF3E4" SIDES="R"><B>D4</B></TD><TD SIDES="" ALIGN="LEFT">Orders &amp; Order Items</TD></TR></TABLE>>];
+  p7 -> d4_31 [label="orders", dir=back];
+  d5_32 [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" COLOR="#555555" SIDES="TB"><TR><TD BGCOLOR="#FBF3E4" SIDES="R"><B>D5</B></TD><TD SIDES="" ALIGN="LEFT">Payments</TD></TR></TABLE>>];
+  p7 -> d5_32 [label="payments", dir=back];
+  d2_33 [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" COLOR="#555555" SIDES="TB"><TR><TD BGCOLOR="#FBF3E4" SIDES="R"><B>D2</B></TD><TD SIDES="" ALIGN="LEFT">Stalls &amp; Menu Items</TD></TR></TABLE>>];
+  p7 -> d2_33 [label="menu items", dir=back];
+  d6_34 [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" COLOR="#555555" SIDES="TB"><TR><TD BGCOLOR="#FBF3E4" SIDES="R"><B>D6</B></TD><TD SIDES="" ALIGN="LEFT">Audit Log</TD></TR></TABLE>>];
+  p7 -> d6_34 [label="audit trail", dir=back];
+  }
+  subgraph cluster_p6 { style="rounded,dashed"; color="#cccccc"; label=""; margin=14;
+  p6 [shape=box, style="rounded,filled", fillcolor="white", color="#7A0019", penwidth=2, label=<<TABLE BORDER="0" CELLSPACING="0" CELLPADDING="3"><TR><TD><B><FONT COLOR="#7A0019">6.0</FONT></B></TD></TR><TR><TD>Maintain Menu<BR/>&amp; Stalls</TD></TR></TABLE>>];
+  vend_24 [shape=box, style="filled", fillcolor="#F2C300", color="#333333", penwidth=1.5, label="Vendor", fontsize=13, margin="0.25,0.15"];
+  vend_24 -> p6 [label="price, restock, open/close"];
+  admin_25 [shape=box, style="filled", fillcolor="#F2C300", color="#333333", penwidth=1.5, label="Administrator", fontsize=13, margin="0.25,0.15"];
+  admin_25 -> p6 [label="menu CSV file"];
+  clock_26 [shape=box, style="filled", fillcolor="#F2C300", color="#333333", penwidth=1.5, label="System Clock", fontsize=13, margin="0.25,0.15"];
+  clock_26 -> p6 [label="5:00 AM stock reset"];
+  d2_27 [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" COLOR="#555555" SIDES="TB"><TR><TD BGCOLOR="#FBF3E4" SIDES="R"><B>D2</B></TD><TD SIDES="" ALIGN="LEFT">Stalls &amp; Menu Items</TD></TR></TABLE>>];
+  p6 -> d2_27 [label="menu, stock, stall status"];
+  d6_28 [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" COLOR="#555555" SIDES="TB"><TR><TD BGCOLOR="#FBF3E4" SIDES="R"><B>D6</B></TD><TD SIDES="" ALIGN="LEFT">Audit Log</TD></TR></TABLE>>];
+  p6 -> d6_28 [label="price / availability / open-close changes"];
+  }
+  subgraph cluster_p5 { style="rounded,dashed"; color="#cccccc"; label=""; margin=14;
+  p5 [shape=box, style="rounded,filled", fillcolor="white", color="#7A0019", penwidth=2, label=<<TABLE BORDER="0" CELLSPACING="0" CELLPADDING="3"><TR><TD><B><FONT COLOR="#7A0019">5.0</FONT></B></TD></TR><TR><TD>Fulfil &amp; Cancel<BR/>Orders</TD></TR></TABLE>>];
+  vend_17 [shape=box, style="filled", fillcolor="#F2C300", color="#333333", penwidth=1.5, label="Vendor", fontsize=13, margin="0.25,0.15"];
+  vend_17 -> p5 [label="status update, cancel"];
+  vend_17 -> p5 [label="live order queue", dir=back];
+  cust_18 [shape=box, style="filled", fillcolor="#F2C300", color="#333333", penwidth=1.5, label="Customer", fontsize=13, margin="0.25,0.15"];
+  cust_18 -> p5 [label="cancel (Pending only)"];
+  cust_18 -> p5 [label="order status", dir=back];
+  clock_19 [shape=box, style="filled", fillcolor="#F2C300", color="#333333", penwidth=1.5, label="System Clock", fontsize=13, margin="0.25,0.15"];
+  clock_19 -> p5 [label="every minute: 15-min GCash timeout"];
+  d4_20 [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" COLOR="#555555" SIDES="TB"><TR><TD BGCOLOR="#FBF3E4" SIDES="R"><B>D4</B></TD><TD SIDES="" ALIGN="LEFT">Orders &amp; Order Items</TD></TR></TABLE>>];
+  p5 -> d4_20 [label="order status", dir=both];
+  d2_21 [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" COLOR="#555555" SIDES="TB"><TR><TD BGCOLOR="#FBF3E4" SIDES="R"><B>D2</B></TD><TD SIDES="" ALIGN="LEFT">Stalls &amp; Menu Items</TD></TR></TABLE>>];
+  p5 -> d2_21 [label="returned stock"];
+  d5_22 [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" COLOR="#555555" SIDES="TB"><TR><TD BGCOLOR="#FBF3E4" SIDES="R"><B>D5</B></TD><TD SIDES="" ALIGN="LEFT">Payments</TD></TR></TABLE>>];
+  p5 -> d5_22 [label="Voided / Refunded"];
+  d6_23 [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" COLOR="#555555" SIDES="TB"><TR><TD BGCOLOR="#FBF3E4" SIDES="R"><B>D6</B></TD><TD SIDES="" ALIGN="LEFT">Audit Log</TD></TR></TABLE>>];
+  p5 -> d6_23 [label="status history"];
+  }
+  subgraph cluster_p4 { style="rounded,dashed"; color="#cccccc"; label=""; margin=14;
+  p4 [shape=box, style="rounded,filled", fillcolor="white", color="#7A0019", penwidth=2, label=<<TABLE BORDER="0" CELLSPACING="0" CELLPADDING="3"><TR><TD><B><FONT COLOR="#7A0019">4.0</FONT></B></TD></TR><TR><TD>Process<BR/>Payment</TD></TR></TABLE>>];
+  cust_13 [shape=box, style="filled", fillcolor="#F2C300", color="#333333", penwidth=1.5, label="Customer", fontsize=13, margin="0.25,0.15"];
+  cust_13 -> p4 [label="GCash reference no."];
+  cust_13 -> p4 [label="receipt, change", dir=back];
+  vend_14 [shape=box, style="filled", fillcolor="#F2C300", color="#333333", penwidth=1.5, label="Vendor", fontsize=13, margin="0.25,0.15"];
+  vend_14 -> p4 [label="GCash confirmed, cash tendered"];
+  d4_15 [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" COLOR="#555555" SIDES="TB"><TR><TD BGCOLOR="#FBF3E4" SIDES="R"><B>D4</B></TD><TD SIDES="" ALIGN="LEFT">Orders &amp; Order Items</TD></TR></TABLE>>];
+  p4 -> d4_15 [label="order status", dir=back];
+  d5_16 [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" COLOR="#555555" SIDES="TB"><TR><TD BGCOLOR="#FBF3E4" SIDES="R"><B>D5</B></TD><TD SIDES="" ALIGN="LEFT">Payments</TD></TR></TABLE>>];
+  p4 -> d5_16 [label="Paid status, reference no.", dir=both];
+  }
+  subgraph cluster_p3 { style="rounded,dashed"; color="#cccccc"; label=""; margin=14;
+  p3 [shape=box, style="rounded,filled", fillcolor="white", color="#7A0019", penwidth=2, label=<<TABLE BORDER="0" CELLSPACING="0" CELLPADDING="3"><TR><TD><B><FONT COLOR="#7A0019">3.0</FONT></B></TD></TR><TR><TD>Checkout &amp;<BR/>Reserve Stock</TD></TR></TABLE>>];
+  cust_7 [shape=box, style="filled", fillcolor="#F2C300", color="#333333", penwidth=1.5, label="Customer", fontsize=13, margin="0.25,0.15"];
+  cust_7 -> p3 [label="stall, payment method, pickup time"];
+  cust_7 -> p3 [label="order no. or error message", dir=back];
+  d1_8 [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" COLOR="#555555" SIDES="TB"><TR><TD BGCOLOR="#FBF3E4" SIDES="R"><B>D1</B></TD><TD SIDES="" ALIGN="LEFT">Users</TD></TR></TABLE>>];
+  p3 -> d1_8 [label="role, no-show count", dir=back];
+  d3_9 [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" COLOR="#555555" SIDES="TB"><TR><TD BGCOLOR="#FBF3E4" SIDES="R"><B>D3</B></TD><TD SIDES="" ALIGN="LEFT">Cart Items</TD></TR></TABLE>>];
+  p3 -> d3_9 [label="cart lines (then cleared)", dir=both];
+  d2_10 [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" COLOR="#555555" SIDES="TB"><TR><TD BGCOLOR="#FBF3E4" SIDES="R"><B>D2</B></TD><TD SIDES="" ALIGN="LEFT">Stalls &amp; Menu Items</TD></TR></TABLE>>];
+  p3 -> d2_10 [label="locked stock, reserved servings", dir=both];
+  d4_11 [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" COLOR="#555555" SIDES="TB"><TR><TD BGCOLOR="#FBF3E4" SIDES="R"><B>D4</B></TD><TD SIDES="" ALIGN="LEFT">Orders &amp; Order Items</TD></TR></TABLE>>];
+  p3 -> d4_11 [label="new order + order lines"];
+  d5_12 [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" COLOR="#555555" SIDES="TB"><TR><TD BGCOLOR="#FBF3E4" SIDES="R"><B>D5</B></TD><TD SIDES="" ALIGN="LEFT">Payments</TD></TR></TABLE>>];
+  p3 -> d5_12 [label="Pending payment"];
+  }
+  subgraph cluster_p2 { style="rounded,dashed"; color="#cccccc"; label=""; margin=14;
+  p2 [shape=box, style="rounded,filled", fillcolor="white", color="#7A0019", penwidth=2, label=<<TABLE BORDER="0" CELLSPACING="0" CELLPADDING="3"><TR><TD><B><FONT COLOR="#7A0019">2.0</FONT></B></TD></TR><TR><TD>Browse Menu<BR/>&amp; Manage Cart</TD></TR></TABLE>>];
+  cust_4 [shape=box, style="filled", fillcolor="#F2C300", color="#333333", penwidth=1.5, label="Customer", fontsize=13, margin="0.25,0.15"];
+  cust_4 -> p2 [label="item, quantity"];
+  cust_4 -> p2 [label="menu, cart", dir=back];
+  d2_5 [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" COLOR="#555555" SIDES="TB"><TR><TD BGCOLOR="#FBF3E4" SIDES="R"><B>D2</B></TD><TD SIDES="" ALIGN="LEFT">Stalls &amp; Menu Items</TD></TR></TABLE>>];
+  p2 -> d2_5 [label="menu, servings left", dir=back];
+  d3_6 [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" COLOR="#555555" SIDES="TB"><TR><TD BGCOLOR="#FBF3E4" SIDES="R"><B>D3</B></TD><TD SIDES="" ALIGN="LEFT">Cart Items</TD></TR></TABLE>>];
+  p2 -> d3_6 [label="cart lines", dir=both];
+  }
+  subgraph cluster_p1 { style="rounded,dashed"; color="#cccccc"; label=""; margin=14;
+  p1 [shape=box, style="rounded,filled", fillcolor="white", color="#7A0019", penwidth=2, label=<<TABLE BORDER="0" CELLSPACING="0" CELLPADDING="3"><TR><TD><B><FONT COLOR="#7A0019">1.0</FONT></B></TD></TR><TR><TD>Manage<BR/>Accounts</TD></TR></TABLE>>];
+  cust_1 [shape=box, style="filled", fillcolor="#F2C300", color="#333333", penwidth=1.5, label="Customer", fontsize=13, margin="0.25,0.15"];
+  cust_1 -> p1 [label="registration, login details"];
+  cust_1 -> p1 [label="login result", dir=back];
+  admin_2 [shape=box, style="filled", fillcolor="#F2C300", color="#333333", penwidth=1.5, label="Administrator", fontsize=13, margin="0.25,0.15"];
+  admin_2 -> p1 [label="penalty waiver"];
+  d1_3 [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" COLOR="#555555" SIDES="TB"><TR><TD BGCOLOR="#FBF3E4" SIDES="R"><B>D1</B></TD><TD SIDES="" ALIGN="LEFT">Users</TD></TR></TABLE>>];
+  p1 -> d1_3 [label="new account, waiver"];
+  p1 -> d1_3 [label="password hash, role", dir=back];
+  }
+}

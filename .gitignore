@@ -1,0 +1,12 @@
+# local settings and secrets
+web/config.php
+web/config.php.bak
+
+# OS / editor clutter
+Thumbs.db
+.DS_Store
+*.log
+~$*
+
+# role passwords written by scripts/setup.*
+db-accounts.local.txt

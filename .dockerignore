@@ -1,0 +1,5 @@
+# Only web/ goes into the image.
+*
+!web/
+web/config.php
+web/config.php.bak

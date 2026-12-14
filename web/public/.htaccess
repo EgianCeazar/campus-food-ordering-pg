@@ -1,0 +1,22 @@
+# Apache settings for web/public (the document root). PHP's built-in server
+# ignores this file and uses web/router.php instead.
+
+# No folder listings (e.g. /uploads/menu/).
+Options -Indexes
+
+# Never serve dot-files (.htaccess, .git, .env).
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+
+# Same security headers as app/headers.php, so static files (CSS, JS, photos)
+# get them too. "set" replaces the copy PHP already sent on pages.
+<IfModule mod_headers.c>
+    Header set Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+    Header set X-Content-Type-Options "nosniff"
+    Header set X-Frame-Options "DENY"
+    Header set Referrer-Policy "same-origin"
+    Header set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+    # Turn this on once the site is served over HTTPS:
+    # Header set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+</IfModule>
