@@ -17,6 +17,7 @@ $homeHref = url($user ? home_for($role) : '/index.php');
 $brand = '<a class="brand" href="' . e($homeHref) . '">' . brand_mark()
     . '<span class="brand-text"><span class="brand-name">' . e($appName) . '</span><span class="brand-sub">'
     . ($role === 'vendor' ? 'Stall partner' : ($role === 'admin' ? 'Cafeteria office' : 'PUP campus pickup')) . '</span></span></a>';
+$brand = brand_with_demo($brand);
 $active = fn (string $href) => $path === $href ? ' class="active" aria-current="page"' : '';
 $searchForm = function (string $cls) use ($q): string {
     return '<form class="' . $cls . '" method="get" action="' . e(url('/index.php')) . '" role="search">'
@@ -31,9 +32,9 @@ $searchForm = function (string $cls) use ($q): string {
 <meta name="theme-color" content="#8a1538">
 <meta name="description" content="Order ahead from PUP campus food stalls. Pick a pickup time, pay with GCash or cash, and skip the line.">
 <title><?= e($title) ?> · <?= e($appName) ?></title>
-<link rel="stylesheet" href="<?= e(url('/assets/style.css')) ?>">
+<link rel="stylesheet" href="<?= e(asset_url('/assets/style.css')) ?>">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%238a1538'/%3E%3Cpath d='M4.5 12.5h15a7.5 7.5 0 0 1-15 0z' fill='none' stroke='white' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E">
-<script src="<?= e(url('/assets/app.js')) ?>" defer></script>
+<script src="<?= e(asset_url('/assets/app.js')) ?>" defer></script>
 </head>
 <body<?= $bodyAttrs ?>>
 <a class="skip" href="#main">Skip to content</a>

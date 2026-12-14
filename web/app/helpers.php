@@ -62,6 +62,14 @@ function url(string $path = '/', array $query = []): string
     return $query ? $u . '?' . http_build_query($query) : $u;
 }
 
+/** URL of a file in public/, with ?v=<last modified> so browsers fetch it again after each change. */
+function asset_url(string $path): string
+{
+    $file = dirname(__DIR__) . '/public/' . ltrim($path, '/');
+    $v = is_file($file) ? (string) filemtime($file) : '';
+    return $v === '' ? url($path) : url($path, ['v' => $v]);
+}
+
 function redirect(string $path, array $query = []): never
 {
     header('Location: ' . url($path, $query));

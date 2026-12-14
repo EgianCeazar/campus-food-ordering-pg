@@ -171,6 +171,20 @@ function brand_mark(): string
     return '<span class="brand-mark" aria-hidden="true">' . icon('logo') . '</span>';
 }
 
+/** The logo link, plus a small "Demo" chip beside it when the public demo is on. */
+function brand_with_demo(string $brandLink): string
+{
+    if (!is_demo()) {
+        return $brandLink;
+    }
+    $reset = $GLOBALS['CONFIG']['app']['demo_reset_at'] ?? '3:00 AM';
+    return '<span class="brand-wrap">' . $brandLink
+        . '<details class="demo-chip"><summary title="About this demo">Demo</summary>'
+        . '<div class="demo-chip__panel" role="note"><strong>Demo of a school project.</strong> '
+        . 'No real food, orders or payments. Everything resets every night at ' . e($reset)
+        . ', so don&#39;t enter a real password or personal details.</div></details></span>';
+}
+
 function initials(string $name): string
 {
     $parts = preg_split('/\s+/', trim($name)) ?: [];
@@ -396,6 +410,7 @@ function auth_start(string $heading, string $sub): void
     $app = $GLOBALS['CONFIG']['app']['name'] ?? 'Campus Food';
     $brand = '<a class="brand" href="' . e(url('/index.php')) . '">' . brand_mark()
         . '<span class="brand-text"><span class="brand-name">' . e($app) . '</span><span class="brand-sub">PUP campus pickup</span></span></a>';
+    $brand = brand_with_demo($brand);
     echo '<section class="auth-art"><div>' . $brand . '</div><div>'
         . '<div class="auth-food" aria-hidden="true"><span class="bubble">' . food_art('Silog Meals', '') . '</span><span class="bubble">'
         . food_art('Drinks', '') . '</span><span class="bubble">' . food_art('Noodles & Pasta', '') . '</span></div>'

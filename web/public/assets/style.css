@@ -774,6 +774,21 @@ td .cash-input { width: 96px !important; }
 .m-search input:focus { background: var(--white); }
 
 /* ---------- public demo mode ---------- */
+.brand-wrap { display: inline-flex; align-items: center; gap: 8px; flex: none; position: relative; }
+.demo-chip { position: relative; flex: none; }
+.demo-chip summary { list-style: none; cursor: pointer; display: inline-block; padding: 2px 8px; border-radius: 999px; background: #fff4d6; color: #6b4d00; border: 1px solid #f0d58a; font-size: 10.5px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; line-height: 1.5; user-select: none; }
+.demo-chip summary::-webkit-details-marker { display: none; }
+.demo-chip summary:hover, .demo-chip[open] summary { background: #fde9ad; }
+.demo-chip summary:focus-visible { outline: 2px solid #b88a00; outline-offset: 2px; }
+.demo-chip__panel { position: absolute; top: calc(100% + 8px); left: 0; z-index: 60; width: 260px; padding: 10px 12px; border-radius: 10px; background: #fffaf0; color: #4d3800; border: 1px solid #f0d58a; box-shadow: 0 8px 24px rgba(0,0,0,.14); font-size: 12.5px; line-height: 1.45; font-weight: 400; letter-spacing: 0; text-transform: none; }
+.demo-chip__panel strong { color: #3d2c00; }
+@media (max-width: 760px) {
+  /* phones: the logo subtitle is hidden, so the chip sits in its place under the name */
+  .brand-wrap .brand { padding-bottom: 12px; }
+  .brand-wrap .demo-chip { position: absolute; left: 48px; top: 25px; }
+  .brand-wrap .demo-chip summary { font-size: 9px; padding: 0 6px; line-height: 1.6; }
+  .demo-chip__panel { width: min(260px, calc(100vw - 80px)); left: -32px; }
+}
 .demo-logins { margin-top: 24px; padding: 16px; border: 1px dashed var(--brand-tint-2); border-radius: var(--radius-sm); background: var(--brand-tint); }
 .demo-logins h2 { font-size: 15px; margin: 0 0 4px; }
 .demo-logins p { font-size: 13px; margin: 0 0 10px; color: var(--ink); }

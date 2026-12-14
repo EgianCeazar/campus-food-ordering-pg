@@ -4,6 +4,19 @@
 (function () {
   'use strict';
 
+  // 0. Demo chip beside the logo: close its popover on an outside click or Escape.
+  function closeDemoChips(except) {
+    document.querySelectorAll('details.demo-chip[open]').forEach(function (d) {
+      if (d !== except) { d.open = false; }
+    });
+  }
+  document.addEventListener('click', function (ev) {
+    closeDemoChips(ev.target.closest ? ev.target.closest('details.demo-chip') : null);
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape') { closeDemoChips(null); }
+  });
+
   // 1. Confirm destructive actions: <form data-confirm="Cancel this order?">
   document.addEventListener('submit', function (ev) {
     var form = ev.target;
