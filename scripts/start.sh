@@ -8,7 +8,7 @@ PORT="${PORT:-8000}"
 command -v php >/dev/null || { echo "php not found. Install PHP 8.1+ first (see README)."; exit 1; }
 [ -f web/config.php ] || { echo "web/config.php is missing. Run ./scripts/setup.sh first."; exit 1; }
 for ext in pdo_pgsql mbstring fileinfo; do
-  php -m | grep -qx "$ext" || echo "Warning: the PHP extension '$ext' is not enabled (see README, Troubleshooting)."
+  php -m | grep -qx "$ext" || echo "Warning: the PHP extension '$ext' is not enabled (see docs/SETUP.md, Troubleshooting)."
 done
 
 echo "Campus Food is running at http://localhost:$PORT  (Ctrl+C to stop)"

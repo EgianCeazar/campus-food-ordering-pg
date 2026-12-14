@@ -10,7 +10,7 @@ live in PostgreSQL: the site connects as the restricted `app_web` role, which ca
 
 ## Setup, sample accounts and demo
 
-See the [main README](../README.md#setup-guide): it has a step-by-step setup guide for Windows, macOS and Linux,
+See the [setup guide](../docs/SETUP.md): it has a step-by-step setup guide for Windows, macOS and Linux,
 setup and start scripts, the sample accounts, a five-minute demo, and troubleshooting.
 To put it online, see [docs/DEPLOY.md](../docs/DEPLOY.md).
 

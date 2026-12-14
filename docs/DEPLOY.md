@@ -128,7 +128,7 @@ pg_dump "postgresql://postgres.<project ref>:<owner password>@<pooler host>:5432
 
 ## Other ways to run it
 
-- **On your own computer:** see the [setup guide in the README](../README.md#setup-guide).
+- **On your own computer:** see the [setup guide](SETUP.md).
 - **Any server with Docker:** `docker build -t campus-food .` then
   `docker run -p 8080:10000 -e DB_HOST=… -e DB_USER=app_web -e DB_PASSWORD=… campus-food`.
   Without `pg_cron` in the database, run `CALL campus_food.sp_auto_cancel_unpaid(NULL)` every

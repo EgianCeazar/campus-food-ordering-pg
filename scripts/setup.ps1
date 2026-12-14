@@ -41,7 +41,7 @@ function Find-Psql {
 $psql = Find-Psql
 if (-not $psql) {
     Write-Host 'Could not find psql.exe.' -ForegroundColor Red
-    Write-Host 'Install PostgreSQL 15 or newer (see README), or pass its path:  -PsqlPath "C:\path\to\psql.exe"'
+    Write-Host 'Install PostgreSQL 15 or newer (see docs/SETUP.md), or pass its path:  -PsqlPath "C:\path\to\psql.exe"'
     exit 1
 }
 Write-Host "Using $psql"

@@ -14,7 +14,7 @@ DB_HOST="${DB_HOST:-127.0.0.1}"
 DB_USER="${DB_USER:-postgres}"
 DB_NAME="${DB_NAME:-postgres}"
 
-command -v psql >/dev/null || { echo "psql not found. Install PostgreSQL 15+ first (see README)."; exit 1; }
+command -v psql >/dev/null || { echo "psql not found. Install PostgreSQL 15+ first (see docs/SETUP.md)."; exit 1; }
 
 # Random passwords, letters and digits only. campus_food.sql creates the
 # roles without a password, so all four get one here.
