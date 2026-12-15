@@ -25,6 +25,19 @@ if (is_post()) {
                     post_str('gcash_number', 20), post_str('gcash_name', 100),
                 ]);
                 return 'Stall details saved. Customers see the changes right away.';
+            case 'qr':
+                if (is_demo()) {
+                    throw new UserError('Uploading a QR code is turned off in the public demo. The sample QR stays.');
+                }
+                [$mime, $b64] = read_image_upload('qr', 1048576, 'QR code');
+                db_call('sp_set_gcash_qr', [$vid, user_id(), $mime, $b64]);
+                return 'GCash QR code saved. Customers see it when they pay with GCash.';
+            case 'unqr':
+                if (is_demo()) {
+                    throw new UserError('The sample QR codes cannot be removed in the public demo.');
+                }
+                db_call('sp_remove_gcash_qr', [$vid, user_id()]);
+                return 'GCash QR code removed. Customers pay with your GCash number only.';
         }
         throw new UserError('Unknown action.');
     }, '/vendor/settings.php');
@@ -134,5 +147,43 @@ page_header('Stall settings');
     <?php endif; ?>
     <button class="btn" type="submit">Save details</button>
   </form>
+</section>
+
+<section class="card mt" id="gcash-qr">
+  <h2>GCash QR code</h2>
+  <div class="qr-setting">
+    <?php $qrSrc = gcash_qr_url($vid, $stall['gcash_qr_at'] ?? null); ?>
+    <div class="qr-frame">
+      <?php if ($qrSrc): ?>
+        <img src="<?= e($qrSrc) ?>" alt="GCash QR code of <?= e($stall['stall_name']) ?>">
+      <?php else: ?>
+        <div class="qr-empty"><?= icon('wallet') ?><span>No QR code yet</span></div>
+      <?php endif; ?>
+    </div>
+    <div class="qr-side">
+      <p class="muted">Customers paying with GCash see this QR code. They can scan it, or save it and choose <strong>Upload QR</strong> in the GCash app. Use the QR code the GCash app gives you for receiving money, saved as an image.</p>
+      <?php if (is_demo()): ?>
+        <?= flash_html('info', 'Uploading is turned off in the public demo. Every sample stall has a QR marked SAMPLE that pays no one.') ?>
+      <?php else: ?>
+        <form method="post" enctype="multipart/form-data" class="qr-upload">
+          <?= csrf_field() ?>
+          <input type="hidden" name="action" value="qr">
+          <div class="field">
+            <label for="qr">Upload <?= $qrSrc ? 'a new' : 'your' ?> QR code <span class="hint">JPG, PNG or WebP · up to 1 MB</span></label>
+            <input id="qr" name="qr" type="file" accept="image/jpeg,image/png,image/webp" required>
+          </div>
+          <button class="btn" type="submit"><?= icon('check', 'icon-sm') ?>Save QR code</button>
+        </form>
+      <?php endif; ?>
+      <?php if ($qrSrc && !is_demo()): ?>
+        <form method="post" class="mt" data-confirm="Remove your GCash QR code? Customers will only see your GCash number.">
+          <?= csrf_field() ?>
+          <input type="hidden" name="action" value="unqr">
+          <button class="btn btn-danger btn-small" type="submit"><?= icon('x', 'icon-sm') ?>Remove QR code</button>
+        </form>
+      <?php endif; ?>
+      <p class="hint">Make sure the QR code is for the same GCash account as the number above. The cafeteria office sees every change.</p>
+    </div>
+  </div>
 </section>
 <?php page_footer();

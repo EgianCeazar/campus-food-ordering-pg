@@ -252,15 +252,22 @@ function is_demo(): bool
     return !empty($GLOBALS['CONFIG']['app']['demo']);
 }
 
-/** Sample accounts shown on the login page in demo mode (from campus_food.sql). */
+/**
+ * Sample accounts shown on the login page in demo mode (from campus_food.sql):
+ * [group, label, name, email]. Every stall owner is listed.
+ */
 function demo_accounts(): array
 {
     return [
-        ['Customer', 'Ana Reyes', 'ana.reyes@email.com'],
-        ['Customer, cash suspended', 'Juan Dela Cruz', 'juan.delacruz@email.com'],
-        ['Stall owner · Night Owl 24/7', 'Marco Garcia', 'marco.garcia@email.com'],
-        ['Stall owner · Kuya Ben\'s Silogan', 'Benjamin Cruz', 'ben.cruz@email.com'],
-        ['Cafeteria admin', 'Elena Navarro', 'admin.elena@email.com'],
+        ['customer', 'Customer', 'Ana Reyes', 'ana.reyes@email.com'],
+        ['customer', 'Customer, cash suspended', 'Juan Dela Cruz', 'juan.delacruz@email.com'],
+        ['vendor', 'Night Owl 24/7 Kiosk · open all day', 'Marco Garcia', 'marco.garcia@email.com'],
+        ['vendor', 'Kuya Ben\'s Silogan', 'Benjamin Cruz', 'ben.cruz@email.com'],
+        ['vendor', 'Lola Nena\'s Lutong Bahay', 'Nena Villanueva', 'nena.villanueva@email.com'],
+        ['vendor', 'Mang Tonyo\'s Pancitan', 'Antonio Ramos', 'tonyo.ramos@email.com'],
+        ['vendor', 'Sip & Snack Kiosk', 'Carla Mendoza', 'carla.mendoza@email.com'],
+        ['vendor', 'Halo-Halo Corner', 'Rosario Bautista', 'rosario.bautista@email.com'],
+        ['admin', 'Cafeteria admin', 'Elena Navarro', 'admin.elena@email.com'],
     ];
 }
 const DEMO_PASSWORD = 'Campus@2026';

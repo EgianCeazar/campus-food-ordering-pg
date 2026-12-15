@@ -521,6 +521,24 @@ tfoot td { font-weight: 700; background: #fafafb; border-top: 1px solid var(--li
 .pay-step strong { display: block; font-size: 17px; margin-top: 4px; font-variant-numeric: tabular-nums; word-break: break-word; }
 .pay-step span { font-size: 13px; color: var(--ink-2); }
 
+/* GCash QR code: on the payment box and in stall settings */
+.pay-qr { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 20px; align-items: center; padding: 16px; margin-bottom: 16px; border-radius: 14px; background: #f3f7fe; }
+.pay-qr img { width: 200px; height: auto; border-radius: 10px; background: #fff; border: 1px solid #c9dcfb; }
+.pay-qr h3 { margin: 0 0 6px; font-size: 17px; }
+.pay-qr p { margin: 0 0 10px; }
+.demo-pay { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 12px 14px; margin-bottom: 16px; border-radius: 12px; background: var(--amber-bg); color: #78350f; font-size: 14px; }
+.demo-pay p { margin: 0; flex: 1 1 260px; }
+.qr-setting { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 22px; align-items: start; }
+.qr-frame { width: 200px; border-radius: 12px; border: 1px solid var(--line); background: #fff; overflow: hidden; }
+.qr-frame img { display: block; width: 100%; height: auto; }
+.qr-empty { aspect-ratio: 1; display: grid; place-items: center; align-content: center; gap: 8px; color: var(--ink-3); font-size: 14px; background: var(--line-2); }
+.qr-side p:first-child { margin-top: 0; }
+@media (max-width: 560px) {
+  .pay-qr, .qr-setting { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+  .pay-qr img, .qr-frame { width: min(240px, 100%); }
+  .qr-side { text-align: left; width: 100%; }
+}
+
 .receipt-lines .line { padding: 10px 0; }
 .receipt-lines .qty { color: var(--ink-3); font-weight: 750; min-width: 30px; }
 
@@ -948,6 +966,17 @@ td .cash-input { width: 96px !important; }
 .demo-logins p { font-size: 13px; margin: 0 0 10px; color: var(--ink); }
 .demo-logins code { background: #fff; padding: 1px 6px; border-radius: 6px; }
 .demo-logins ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.demo-filter { display: grid; gap: 8px; margin-bottom: 10px; }
+.demo-filter input { width: 100%; min-height: 38px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font: inherit; font-size: 14px; }
+.demo-filter input:focus { outline: 2px solid var(--brand); outline-offset: 0; border-color: var(--brand); }
+.demo-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.demo-tabs button { padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; background: #fff; font: inherit; font-size: 12.5px; font-weight: 650; color: var(--ink-2); cursor: pointer; }
+.demo-tabs button[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: #fff; }
+.demo-logins .demo-list { max-height: 260px; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
+.demo-logins .demo-list li[hidden] { display: none; }
+.demo-logins .demo-none { margin: 6px 0 0; color: var(--ink-2); }
+.demo-logins .demo-list .demo-fill { display: grid; gap: 1px; justify-content: stretch; }
+.demo-logins .demo-list .demo-fill span { font-size: 12px; color: var(--ink-2); text-align: left; }
 .demo-fill { width: 100%; display: flex; justify-content: space-between; gap: 10px; align-items: baseline; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font: inherit; font-size: 13px; cursor: pointer; text-align: left; }
 .demo-fill:hover, .demo-fill:focus-visible { border-color: var(--brand); }
 .demo-fill span { color: #6b6b76; font-size: 12px; text-align: right; }

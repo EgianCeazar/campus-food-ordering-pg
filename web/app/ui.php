@@ -247,6 +247,57 @@ function photo_url(?string $path): ?string
     return (!str_contains($path, '..') && is_file(PUBLIC_DIR . '/' . $path)) ? url($path) : null;
 }
 
+/**
+ * URL of a stall's GCash QR code (gcash_qr.php). The upload time goes in the
+ * URL, so a new QR gets a new address. With $download the browser saves it.
+ */
+function gcash_qr_url(int $vendorId, ?string $uploadedAt, bool $download = false): ?string
+{
+    if (!$uploadedAt) {
+        return null;
+    }
+    $q = ['stall' => $vendorId, 'v' => (string) strtotime($uploadedAt)];
+    if ($download) {
+        $q['download'] = '1';
+    }
+    return url('/gcash_qr.php', $q);
+}
+
+/**
+ * Read an uploaded image, checked to be a real JPG, PNG or WebP by its
+ * content (not its name) and at most $maxBytes. $what names it in messages
+ * ("photo", "QR code"). Returns [mime type, base64 data] for a procedure.
+ */
+function read_image_upload(string $field, int $maxBytes, string $what): array
+{
+    $mb = (int) round($maxBytes / 1048576);
+    $f = $_FILES[$field] ?? null;
+    if (!$f || ($f['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+        throw new UserError("Choose a {$what} image to upload.");
+    }
+    if ($f['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($f['tmp_name'])) {
+        throw new UserError("The {$what} could not be uploaded. Try a smaller image (up to {$mb} MB).");
+    }
+    if ($f['size'] > $maxBytes) {
+        throw new UserError("The {$what} is too large (up to {$mb} MB).");
+    }
+    $info = @getimagesize($f['tmp_name']);
+    $mime = match ($info[2] ?? null) {
+        IMAGETYPE_JPEG => 'image/jpeg',
+        IMAGETYPE_PNG  => 'image/png',
+        IMAGETYPE_WEBP => 'image/webp',
+        default        => null,
+    };
+    if ($mime === null) {
+        throw new UserError("The {$what} must be a JPG, PNG or WebP image.");
+    }
+    $bytes = file_get_contents($f['tmp_name']);
+    if ($bytes === false) {
+        throw new UserError("The {$what} could not be read.");
+    }
+    return [$mime, base64_encode($bytes)];
+}
+
 /** The food photo library: file name => URL path, for the stall's picture picker. */
 function photo_library(): array
 {

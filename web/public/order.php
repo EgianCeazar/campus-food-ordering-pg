@@ -158,9 +158,27 @@ page_header('Order #' . $id, ['poll' => '/api/status.php?order=' . $id, 'poll_ev
           <span class="timer"><?= icon('clock', 'icon-sm') ?>Time left <span class="countdown" data-deadline="<?= $deadline ?>"><?= e(max(0, (int) ceil(($deadline - time()) / 60))) ?> min</span></span>
         </div>
         <div class="paybox-body">
+          <?php $qrSrc = gcash_qr_url((int) $order['vendor_id'], $order['stall_gcash_qr_at'] ?? null); ?>
+          <?php if (is_demo()): ?>
+            <div class="demo-pay">
+              <p><strong>Demo:</strong> don't send real money. The QR code is a sample that pays no one. Fill in made-up details, then log in as the stall owner to confirm the payment.</p>
+              <button class="btn btn-secondary btn-small" type="button" data-demo-fill><?= icon('check', 'icon-sm') ?>Fill in sample details</button>
+            </div>
+          <?php endif; ?>
+          <?php if ($qrSrc): ?>
+            <div class="pay-qr">
+              <img src="<?= e($qrSrc) ?>" alt="GCash QR code of <?= e($order['stall_name']) ?>">
+              <div class="pay-qr-text">
+                <h3>Scan to pay</h3>
+                <p>In GCash, tap <strong>Pay QR</strong>, scan this code and send exactly <strong><?= peso($order['total_amount']) ?></strong>.</p>
+                <p class="small muted">Paying on this phone? Download the QR code, then in GCash tap <strong>Pay QR</strong>, <strong>Upload QR</strong> and choose the saved image.</p>
+                <a class="btn btn-secondary btn-small" href="<?= e(gcash_qr_url((int) $order['vendor_id'], $order['stall_gcash_qr_at'], true)) ?>" download><?= icon('download', 'icon-sm') ?>Download QR code</a>
+              </div>
+            </div>
+          <?php endif; ?>
           <div class="pay-steps">
             <div class="pay-step"><div class="n">Step 1 · Send</div><strong><?= peso($order['total_amount']) ?></strong><span>exact amount</span></div>
-            <div class="pay-step"><div class="n">Step 2 · To</div><strong><?= e($order['stall_gcash_number']) ?></strong><span><?= e($order['stall_gcash_name']) ?></span></div>
+            <div class="pay-step"><div class="n">Step 2 · <?= $qrSrc ? 'Scan or send to' : 'To' ?></div><strong><?= e($order['stall_gcash_number']) ?></strong><span><?= e($order['stall_gcash_name']) ?></span></div>
             <div class="pay-step"><div class="n">Step 3 · Enter</div><strong>Reference no.</strong><span>from your GCash receipt</span></div>
           </div>
           <form method="post" enctype="multipart/form-data" novalidate>

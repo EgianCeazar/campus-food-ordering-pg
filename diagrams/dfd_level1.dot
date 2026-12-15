@@ -21,15 +21,15 @@ digraph DFD1 {
   subgraph cluster_p6 { style="rounded,dashed"; color="#cccccc"; label=""; margin=14;
   p6 [shape=box, style="rounded,filled", fillcolor="white", color="#7A0019", penwidth=2, label=<<TABLE BORDER="0" CELLSPACING="0" CELLPADDING="3"><TR><TD><B><FONT COLOR="#7A0019">6.0</FONT></B></TD></TR><TR><TD>Maintain Menu<BR/>&amp; Stalls</TD></TR></TABLE>>];
   vend_24 [shape=box, style="filled", fillcolor="#F2C300", color="#333333", penwidth=1.5, label="Vendor", fontsize=13, margin="0.25,0.15"];
-  vend_24 -> p6 [label="menu, servings, photo, open/close"];
+  vend_24 -> p6 [label="menu, servings, photo,\nGCash QR, open/close"];
   admin_25 [shape=box, style="filled", fillcolor="#F2C300", color="#333333", penwidth=1.5, label="Administrator", fontsize=13, margin="0.25,0.15"];
   admin_25 -> p6 [label="menu CSV file"];
   clock_26 [shape=box, style="filled", fillcolor="#F2C300", color="#333333", penwidth=1.5, label="System Clock", fontsize=13, margin="0.25,0.15"];
   clock_26 -> p6 [label="5:00 AM stock reset"];
   d2_27 [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" COLOR="#555555" SIDES="TB"><TR><TD BGCOLOR="#FBF3E4" SIDES="R"><B>D2</B></TD><TD SIDES="" ALIGN="LEFT">Stalls &amp; Menu Items</TD></TR></TABLE>>];
-  p6 -> d2_27 [label="menu, stock, stall status"];
+  p6 -> d2_27 [label="menu, stock, stall status,\nGCash QR code"];
   d6_28 [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" COLOR="#555555" SIDES="TB"><TR><TD BGCOLOR="#FBF3E4" SIDES="R"><B>D6</B></TD><TD SIDES="" ALIGN="LEFT">Audit Log</TD></TR></TABLE>>];
-  p6 -> d6_28 [label="price / availability / open-close changes"];
+  p6 -> d6_28 [label="price / availability / open-close\n/ photo / QR changes"];
   }
   subgraph cluster_p5 { style="rounded,dashed"; color="#cccccc"; label=""; margin=14;
   p5 [shape=box, style="rounded,filled", fillcolor="white", color="#7A0019", penwidth=2, label=<<TABLE BORDER="0" CELLSPACING="0" CELLPADDING="3"><TR><TD><B><FONT COLOR="#7A0019">5.0</FONT></B></TD></TR><TR><TD>Fulfil &amp; Cancel<BR/>Orders</TD></TR></TABLE>>];
@@ -54,13 +54,15 @@ digraph DFD1 {
   p4 [shape=box, style="rounded,filled", fillcolor="white", color="#7A0019", penwidth=2, label=<<TABLE BORDER="0" CELLSPACING="0" CELLPADDING="3"><TR><TD><B><FONT COLOR="#7A0019">4.0</FONT></B></TD></TR><TR><TD>Process<BR/>Payment</TD></TR></TABLE>>];
   cust_13 [shape=box, style="filled", fillcolor="#F2C300", color="#333333", penwidth=1.5, label="Customer", fontsize=13, margin="0.25,0.15"];
   cust_13 -> p4 [label="GCash reference no."];
-  cust_13 -> p4 [label="receipt, change", dir=back];
+  cust_13 -> p4 [label="stall GCash QR and number,\nreceipt, change", dir=back];
   vend_14 [shape=box, style="filled", fillcolor="#F2C300", color="#333333", penwidth=1.5, label="Vendor", fontsize=13, margin="0.25,0.15"];
   vend_14 -> p4 [label="GCash confirmed, cash tendered"];
   d4_15 [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" COLOR="#555555" SIDES="TB"><TR><TD BGCOLOR="#FBF3E4" SIDES="R"><B>D4</B></TD><TD SIDES="" ALIGN="LEFT">Orders &amp; Order Items</TD></TR></TABLE>>];
   p4 -> d4_15 [label="order status", dir=back];
   d5_16 [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" COLOR="#555555" SIDES="TB"><TR><TD BGCOLOR="#FBF3E4" SIDES="R"><B>D5</B></TD><TD SIDES="" ALIGN="LEFT">Payments</TD></TR></TABLE>>];
   p4 -> d5_16 [label="Paid status, reference no.", dir=both];
+  d2_16b [shape=plain, label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" COLOR="#555555" SIDES="TB"><TR><TD BGCOLOR="#FBF3E4" SIDES="R"><B>D2</B></TD><TD SIDES="" ALIGN="LEFT">Stalls &amp; Menu Items</TD></TR></TABLE>>];
+  p4 -> d2_16b [label="GCash number, QR code", dir=back];
   }
   subgraph cluster_p3 { style="rounded,dashed"; color="#cccccc"; label=""; margin=14;
   p3 [shape=box, style="rounded,filled", fillcolor="white", color="#7A0019", penwidth=2, label=<<TABLE BORDER="0" CELLSPACING="0" CELLPADDING="3"><TR><TD><B><FONT COLOR="#7A0019">3.0</FONT></B></TD></TR><TR><TD>Checkout &amp;<BR/>Reserve Stock</TD></TR></TABLE>>];

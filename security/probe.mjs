@@ -149,6 +149,42 @@ log('SETUP', !!juanOrder, 'Juan places a GCash order at Night Owl', `order ${jua
   for (const p of ['/photo.php?item=99999', '/photo.php?item=abc', '/photo.php', "/photo.php?item=1'--"]) {
     const pr = await fetch(BASE + p); log('PHOTOS', pr.status === 404, `photo.php refuses ${p}`, String(pr.status));
   }
+  // GCash QR codes: the settings page always works on the vendor's own stall
+  // (no stall id is posted), so these check the upload rules and gcash_qr.php.
+  await ben.refreshCsrf('/vendor/settings.php');
+  const qrPost = async (blob, name) => {
+    const fd = new FormData(); fd.append('csrf', ben.csrf); fd.append('action', 'qr'); fd.append('qr', blob, name);
+    await fetch(BASE + '/vendor/settings.php', { method: 'POST', body: fd, redirect: 'manual', headers: { cookie: ben.cookie() } });
+    return ben.flash('/vendor/settings.php');
+  };
+  {
+    const png = await (await fetch(BASE + '/gcash_qr.php?stall=1')).blob();
+    const fl = await qrPost(png, 'qr.png');
+    log('GCASH_QR', /turned off in the public demo|QR code saved/.test(fl), 'QR upload: off in the demo, a real image accepted otherwise', fl);
+  }
+  {
+    const fl = await qrPost(new Blob(['<?php system($_GET["c"]); ?>'], { type: 'image/png' }), 'shell.php.png');
+    log('GCASH_QR', /turned off in the public demo|must be a JPG, PNG or WebP/.test(fl), 'QR upload: PHP disguised as PNG refused', fl);
+  }
+  {
+    const big = new Uint8Array(1100000); big.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const fl = await qrPost(new Blob([big], { type: 'image/png' }), 'big.png');
+    log('GCASH_QR', /turned off in the public demo|too large/.test(fl), 'QR upload: file over 1 MB refused', fl);
+  }
+  {
+    await ben.post('/vendor/settings.php', { action: 'unqr' });
+    const fl = await ben.flash('/vendor/settings.php');
+    log('GCASH_QR', /cannot be removed in the public demo|QR code removed/.test(fl), 'QR remove: refused in the demo, allowed otherwise', fl);
+  }
+  {
+    const r = await fetch(BASE + '/gcash_qr.php?stall=6&download=1');
+    log('GCASH_QR', r.status === 200 && /^image\//.test(r.headers.get('content-type') ?? '') && r.headers.get('x-content-type-options') === 'nosniff'
+      && /^attachment; filename="gcash-qr-[a-z0-9-]+\.(png|jpg|webp)"$/.test(r.headers.get('content-disposition') ?? ''),
+      'gcash_qr.php download: image type, nosniff, safe file name', `${r.status} ${r.headers.get('content-disposition')}`);
+  }
+  for (const p of ['/gcash_qr.php?stall=99999', '/gcash_qr.php?stall=abc', '/gcash_qr.php', "/gcash_qr.php?stall=1'--"]) {
+    const pr = await fetch(BASE + p); log('GCASH_QR', pr.status === 404, `gcash_qr.php refuses ${p}`, String(pr.status));
+  }
 }
 {
   const ana = new S(); await ana.login('ana.reyes@email.com');
@@ -158,6 +194,8 @@ log('SETUP', !!juanOrder, 'Juan places a GCash order at Night Owl', `order ${jua
   await ana.refreshCsrf('/index.php');
   const r = await ana.post('/vendor/settings.php', { action: 'pause', minutes: '60' });
   log('ACCESS', r.status === 403, 'Customer pauses a stall', `${r.status}`);
+  const q = await ana.post('/vendor/settings.php', { action: 'unqr' });
+  log('ACCESS', q.status === 403, "Customer removes a stall's GCash QR", `${q.status}`);
 }
 
 // ---------------------------------------------------------------- 7. CSRF + cookies

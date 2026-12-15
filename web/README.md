@@ -31,6 +31,7 @@ On the first login of each sample account, the site re-hashes its password with 
 | `login.php`, `register.php`, `account.php` | `sp_get_login`, `sp_register_user`, `sp_change_password` | `vw_user_profile` |
 | `index.php`, `stall.php` | `sp_add_to_cart` | `vw_stalls`, `vw_public_menu`, `vw_vendor_menu` |
 | `photo.php` (a stall's uploaded menu photo) | | `vw_menu_item_photos` |
+| `gcash_qr.php` (a stall's GCash QR code, `&download=1` to save it) | | `vw_gcash_qr` |
 | `cart.php` | `sp_add_to_cart`, `sp_remove_from_cart`, `sp_checkout` | `vw_customer_cart`, `vw_stalls`, `vw_user_profile`, `vw_pickup_slot_load` |
 | `orders.php`, `order.php` | `sp_submit_gcash`, `sp_cancel_order` | `vw_customer_orders`, `vw_order_receipt` |
 | `receipt.php` | | `vw_payment_receipts` |
@@ -38,7 +39,7 @@ On the first login of each sample account, the site re-hashes its password with 
 | `vendor/history.php` | | `vw_vendor_order_history` |
 | `vendor/menu.php` | `sp_add_menu_item`, `sp_edit_menu_item`, `sp_remove_menu_item`, `sp_update_menu_item`, `sp_set_stock`, `sp_set_item_photo`, `sp_remove_item_photo`, `sp_set_item_picture` | `vw_vendor_menu`, `vw_categories` |
 | `vendor/sales.php` | | `vw_report_stall_revenue`, `vw_report_item_sales_daily`, `vw_report_stall_hourly`, `vw_report_no_show_rate` |
-| `vendor/settings.php` | `sp_pause_stall`, `sp_set_order_limits`, `sp_update_stall` | `vw_stalls`, `vw_vendor_order_queue` |
+| `vendor/settings.php` | `sp_pause_stall`, `sp_set_order_limits`, `sp_update_stall`, `sp_set_gcash_qr`, `sp_remove_gcash_qr` | `vw_stalls`, `vw_vendor_order_queue` |
 | `admin/index.php` | | all four `vw_report_*` views |
 | `admin/orders.php`, `admin/stalls.php` | same as the vendor queue, `sp_set_stall_open` | `vw_vendor_order_queue`, `vw_stalls` |
 | `admin/customers.php` | `sp_lift_penalty` | `vw_user_profile` |
@@ -80,7 +81,7 @@ web/
     └── assets/            style.css, app.js
 ```
 
-Nothing is written to disk: sessions, rate-limit counters, GCash screenshots and the stalls' uploaded menu photos live in the
+Nothing is written to disk: sessions, rate-limit counters, GCash screenshots, the stalls' uploaded menu photos and GCash QR codes live in the
 database, so the site runs on hosts that wipe their disk on every restart (Render).
 
 The look is explained in DESIGN.md: which ideas came from foodpanda, GrabFood and campus ordering apps, plus the colours and type. Menu photos come from Unsplash; sources are listed in PHOTO_CREDITS.md.

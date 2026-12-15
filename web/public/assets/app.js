@@ -239,7 +239,35 @@
     });
   });
 
-  // Dropdowns (<details class="dropdown">): close on an outside click or Escape.
+  // Filter the sample accounts by group (tabs) and by text (search box).
+  var list = document.querySelector('[data-demo-list]');
+  var search = document.querySelector('[data-demo-search]');
+  var none = document.querySelector('[data-demo-none]');
+  var tabs = document.querySelectorAll('[data-demo-role]');
+  if (!list || !search) { return; }
+  var role = '';
+  function apply() {
+    var q = search.value.trim().toLowerCase();
+    var shown = 0;
+    list.querySelectorAll('li').forEach(function (li) {
+      var ok = (!role || li.getAttribute('data-role') === role) && (!q || li.getAttribute('data-text').indexOf(q) !== -1);
+      li.hidden = !ok;
+      if (ok) { shown++; }
+    });
+    if (none) { none.hidden = shown > 0; }
+  }
+  tabs.forEach(function (b) {
+    b.addEventListener('click', function () {
+      role = b.getAttribute('data-demo-role');
+      tabs.forEach(function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
+      apply();
+    });
+  });
+  search.addEventListener('input', apply);
+})();
+
+// Dropdowns (<details class="dropdown">): close on an outside click or Escape.
+(function () {
   document.addEventListener('click', function (e) {
     document.querySelectorAll('details.dropdown[open]').forEach(function (d) {
       if (!d.contains(e.target)) { d.removeAttribute('open'); }
@@ -249,5 +277,23 @@
     if (e.key === 'Escape') {
       document.querySelectorAll('details.dropdown[open]').forEach(function (d) { d.removeAttribute('open'); });
     }
+  });
+})();
+
+// Public demo, GCash payment: fill in a made-up reference and GCash number.
+(function () {
+  var btn = document.querySelector('[data-demo-fill]');
+  var ref = document.getElementById('ref_no');
+  var mobile = document.getElementById('payer_mobile');
+  if (!btn || !ref || !mobile) { return; }
+  function digits(n) {
+    var s = '';
+    for (var i = 0; i < n; i++) { s += Math.floor(Math.random() * 10); }
+    return s;
+  }
+  btn.addEventListener('click', function () {
+    ref.value = String(1 + Math.floor(Math.random() * 9)) + digits(12);
+    mobile.value = '09' + digits(9);
+    ref.focus();
   });
 })();

@@ -38,6 +38,7 @@ COMP 018 · Database Administration · Final Project · **Group 6**
 - Cart with one order per stall, a pickup time today, and GCash or cash payment
 - Live order tracking (Placed → Preparing → Ready → Picked up) that updates by itself
 - GCash flow with a 15-minute payment window, reference number and optional receipt screenshot
+- Pay by scanning the stall's GCash QR code, or download the QR and upload it in the GCash app when paying on the same phone
 - Cancel while the order is still pending. Repeated no-shows on cash orders suspend cash payment.
 - Works on phones, with an app-style bottom tab bar
 
@@ -49,6 +50,7 @@ COMP 018 · Database Administration · Final Project · **Group 6**
 - Open or close the stall, or pause new orders for 15 to 60 minutes during a rush
 - Order limits: the stall's own preparation time and a cap on orders per 10-minute pickup slot
 - Edit the stall's location, hours and GCash account (blocked while a customer may still be paying the old number)
+- Upload or remove the stall's GCash QR code (JPG, PNG or WebP up to 1 MB), shown to customers when they pay
 - Order history with search, filters and CSV export
 - Sales for any date range: best sellers, busiest hours, GCash/cash split and daily totals, with CSV exports
 - Works on phones, with a bottom tab bar and tables that turn into cards
@@ -64,7 +66,7 @@ COMP 018 · Database Administration · Final Project · **Group 6**
 - Triggers for business rules and auditing, and scheduled jobs with `pg_cron` (GCash auto-cancel, 5 AM stock reset)
 - Views for security and reporting, and least-privilege roles (the website can only CALL procedures and SELECT views)
 - Row locking so two students can never buy the last serving at the same time (see `concurrency_demo.sql`), and an advisory lock so two checkouts cannot both take the last place in a full pickup slot
-- Sessions, rate limits, receipt images and uploaded menu photos are stored in the database too, so the web server keeps no files
+- Sessions, rate limits, receipt images, uploaded menu photos and the stalls' GCash QR codes are stored in the database too, so the web server keeps no files
 
 ---
 
@@ -131,6 +133,10 @@ Every sample account uses the password **`Campus@2026`** (test data only).
 | Customer | `juan.delacruz@email.com` | Has 3 unclaimed cash orders, so cash is suspended |
 | Vendor | `marco.garcia@email.com` | Runs **Night Owl 24/7 Kiosk**, open 24 hours, so demos work at any time |
 | Vendor | `ben.cruz@email.com` | Runs Kuya Ben's Silogan (7 AM – 7 PM) |
+| Vendor | `nena.villanueva@email.com` | Runs Lola Nena's Lutong Bahay |
+| Vendor | `tonyo.ramos@email.com` | Runs Mang Tonyo's Pancitan |
+| Vendor | `carla.mendoza@email.com` | Runs Sip & Snack Kiosk |
+| Vendor | `rosario.bautista@email.com` | Runs Halo-Halo Corner |
 | Admin | `admin.elena@email.com` | Dashboard, live orders, stalls, customers, audit log |
 
 New customers can sign up on the site. Vendor accounts are created by the cafeteria office.
@@ -170,7 +176,7 @@ Browser ──► PHP pages (web/public) ──► role app_web ──► stored
 - **Same-day ordering in Philippine time (UTC+8):** cloud servers run on UTC, so every time comes from
   `fn_now()`, which converts to Asia/Manila. Pickup slots are at least 10 minutes ahead and before closing.
   Unpaid GCash orders cancel themselves after 15 minutes, and servings reset at 5 AM.
-- **No files on the web server:** PHP sessions, rate-limit counters, GCash receipt images and the stalls' menu photos
+- **No files on the web server:** PHP sessions, rate-limit counters, GCash receipt images, the stalls' menu photos and GCash QR codes
   are database tables. Free hosts like Render wipe their disk on every restart, and nothing is lost.
 
 The [report](Group6_FinalProject_DBA.docx) explains the design in full: the ERD, data flow diagrams, normalization,
@@ -180,7 +186,7 @@ security, and backup and recovery. [web/README.md](web/README.md) maps every pag
 
 The site was audited with the 17-category [vibe-check](https://github.com/benavlabs/vibe-check) web security checklist:
 secrets, database access, auth, access control, CSRF, headers, rate limiting, injection, XSS, payments, uploads and more.
-A scripted probe logs in as every role and tries the attacks (174 checks). Results and fixes:
+A scripted probe logs in as every role and tries the attacks (184 checks). Results and fixes:
 [security/AUDIT_SUMMARY.md](security/AUDIT_SUMMARY.md). To re-run the probe on a local copy: `node security/probe.mjs`.
 
 ---

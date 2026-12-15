@@ -8,8 +8,8 @@ The checklist asks about Supabase/Firebase row-level security. The database does
 site doesn't use Supabase's REST API or its `anon`/`authenticated` roles: it connects straight to PostgreSQL
 as its own role. So the question becomes: **what can the web app's database role do?**
 
-`app_web` has `USAGE` on the `campus_food` schema, 34 `EXECUTE` grants on procedures and functions, and
-`SELECT` on 20 views. It has **no grant on any table** and none of `SUPERUSER`, `CREATEROLE`, `CREATEDB`
+`app_web` has `USAGE` on the `campus_food` schema, 36 `EXECUTE` grants on procedures and functions, and
+`SELECT` on 21 views. It has **no grant on any table** and none of `SUPERUSER`, `CREATEROLE`, `CREATEDB`
 or `BYPASSRLS`. Every right on the schema is revoked from `PUBLIC`, `anon` and `authenticated`.
 The procedures run as their owner (`SECURITY DEFINER`) with a fixed `search_path = campus_food, pg_temp`,
 so a role cannot hijack them with objects of its own.
@@ -27,6 +27,7 @@ Live test, connected with the real `app_web` credentials from `config.php`:
 | `CALL sp_reset_demo_data()` | refused: permission denied for procedure |
 | `CALL sp_update_order_status(4001, 8, 'Completed')` with a customer id | refused by the procedure: "Order not found for your stall." |
 | `SELECT image FROM campus_food.menu_item_photos` | refused: permission denied for table menu_item_photos |
+| `SELECT image FROM campus_food.vendor_gcash_qr` | refused: permission denied for table vendor_gcash_qr |
 
 Ownership is enforced **inside** the stored procedures (each takes the acting user id and checks it), so even a bug in PHP could not let one user change another's order.
 

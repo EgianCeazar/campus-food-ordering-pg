@@ -66,11 +66,23 @@ auth_start('Welcome back', 'Log in to order ahead and track your food.');
 <div class="demo-logins">
   <h2>Try a sample account</h2>
   <p>All use the password <code><?= e(DEMO_PASSWORD) ?></code>. Tap one to fill in the form.</p>
-  <ul>
-    <?php foreach (demo_accounts() as [$label, $name, $mail]): ?>
-      <li><button type="button" class="demo-fill" data-email="<?= e($mail) ?>" data-password="<?= e(DEMO_PASSWORD) ?>"><strong><?= e($name) ?></strong><span><?= e($label) ?></span></button></li>
+  <?php $groups = ['customer' => 'Customers', 'vendor' => 'Stall owners', 'admin' => 'Admin']; ?>
+  <div class="demo-filter">
+    <label class="sr-only" for="demo-search">Search sample accounts</label>
+    <input type="search" id="demo-search" placeholder="Search by name or stall" autocomplete="off" data-demo-search>
+    <div class="demo-tabs" role="group" aria-label="Show accounts">
+      <button type="button" data-demo-role="" aria-pressed="true">All</button>
+      <?php foreach ($groups as $g => $txt): ?>
+        <button type="button" data-demo-role="<?= e($g) ?>" aria-pressed="false"><?= e($txt) ?></button>
+      <?php endforeach; ?>
+    </div>
+  </div>
+  <ul class="demo-list" data-demo-list>
+    <?php foreach (demo_accounts() as [$group, $label, $name, $mail]): ?>
+      <li data-role="<?= e($group) ?>" data-text="<?= e(strtolower("{$name} {$label} {$mail}")) ?>"><button type="button" class="demo-fill" data-email="<?= e($mail) ?>" data-password="<?= e(DEMO_PASSWORD) ?>"><strong><?= e($name) ?></strong><span><?= e($group === 'vendor' ? 'Stall owner · ' . $label : $label) ?></span></button></li>
     <?php endforeach; ?>
   </ul>
+  <p class="demo-none" data-demo-none hidden>No sample account matches.</p>
 </div>
 <?php endif; ?>
 <p class="auth-alt">New here? <a href="<?= e(url('/register.php')) ?>"><strong>Create an account</strong></a></p>
