@@ -1,7 +1,7 @@
 -- =====================================================================
 --  CAMPUS FOOD ORDERING SYSTEM  -  Concurrency Control Demonstration
 --  (PostgreSQL)
---  Open TWO (scenario 3: three) psql windows, each logged in as the
+--  Open TWO (scenarios 3 and 4: three) psql windows, each logged in as the
 --  database owner. Each window is a separate connection = a separate
 --  "customer". Run the blocks in the order shown by the step numbers.
 --  All demos use the 24/7 kiosk. First, in EVERY window:
@@ -117,6 +117,72 @@ CALL sp_checkout(11, 6, 'cash', (fn_now() + interval '20 minutes')::timestamp, N
 -- ERROR:  This stall is closed right now.
 CALL sp_set_stall_open(6, 1, true);
 DELETE FROM cart_items WHERE user_id = 11;
+
+
+-- #####################################################################
+-- SCENARIO 4: Two customers want the last place in a full pickup slot
+--             (advisory lock on the stall and slot)
+-- The stall takes at most 1 order per 10-minute pickup slot. Paolo and
+-- Kristine both choose the same slot (two hours from now, on the hour)
+-- and press Checkout at the same moment. They order different items, so
+-- the only thing they can wait for is the slot.
+-- Run it before 10:00 PM, so the slot is still today and before closing.
+-- #####################################################################
+
+-- STEP 1 - any window: setup
+DELETE FROM cart_items WHERE user_id IN (12, 13);
+UPDATE menu_items SET stock_qty = GREATEST(stock_qty, 5), is_available = true
+ WHERE item_id IN (30, 32);
+UPDATE vendors SET slot_capacity = 1 WHERE vendor_id = 6;   -- 1 order per slot
+CALL sp_add_to_cart(12, 30, 1);    -- Paolo: Instant Noodles Cup
+CALL sp_add_to_cart(13, 32, 1);    -- Kristine: Canned Coffee
+-- the slot is empty: 0
+SELECT count(*) AS orders_in_slot
+  FROM orders
+ WHERE vendor_id = 6 AND order_status <> 'Cancelled'
+   AND pickup_time >= date_trunc('hour', fn_now()) + interval '2 hours'
+   AND pickup_time <  date_trunc('hour', fn_now()) + interval '2 hours 10 minutes';
+
+-- STEP 2 - WINDOW A (Paolo). The demo hook keeps his locks for 10 seconds.
+SET campus_food.demo_delay_seconds = 10;
+CALL sp_checkout(12, 6, 'cash', (date_trunc('hour', fn_now()) + interval '2 hours')::timestamp, NULL);
+-- succeeds after ~10 s and returns Paolo's order id
+
+-- STEP 3 - WINDOW B (Kristine), start within 10 seconds of step 2
+CALL sp_checkout(13, 6, 'cash', (date_trunc('hour', fn_now()) + interval '2 hours')::timestamp, NULL);
+-- Kristine's call WAITS until Paolo's transaction commits, then counts his
+-- new order and fails cleanly, for example:
+-- ERROR:  The 2:00 PM pickup time is full. Please choose a later time.
+
+-- OPTIONAL - WINDOW C while Kristine is waiting: the advisory lock is held
+-- by Paolo's session and requested by Kristine's (granted = false)
+SELECT l.pid, l.locktype, l.classid AS stall, l.objid AS slot_minute, l.granted
+  FROM pg_locks l
+ WHERE l.locktype = 'advisory';
+
+-- STEP 4 - any window: only one order was taken for the slot
+SELECT order_id, user_id, pickup_time, order_status
+  FROM orders
+ WHERE vendor_id = 6 AND order_status <> 'Cancelled'
+   AND pickup_time >= date_trunc('hour', fn_now()) + interval '2 hours'
+   AND pickup_time <  date_trunc('hour', fn_now()) + interval '2 hours 10 minutes';
+
+-- STEP 5 - WINDOW B: a different slot is not blocked. Kristine picks
+--          ten minutes later and her order goes through.
+CALL sp_checkout(13, 6, 'cash', (date_trunc('hour', fn_now()) + interval '2 hours 10 minutes')::timestamp, NULL);
+
+-- STEP 6 - any window: clean up
+UPDATE vendors SET slot_capacity = NULL WHERE vendor_id = 6;  -- no limit again
+RESET campus_food.demo_delay_seconds;                         -- in WINDOW A
+
+-- Why it works: checkouts only hold a SHARED lock on the stall, so without
+-- something more, two of them could both count 0 orders in the slot and
+-- both insert one. sp_checkout therefore calls
+--     pg_advisory_xact_lock(stall_id, slot start in minutes after midnight)
+-- before it counts the slot's orders. Checkouts for the same stall and
+-- slot take turns; other slots and other stalls never wait. A transaction
+-- lock is released by PostgreSQL itself at COMMIT or ROLLBACK, so it can
+-- never be left behind.
 
 
 -- #####################################################################

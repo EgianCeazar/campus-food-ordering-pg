@@ -191,7 +191,7 @@ A scripted probe logs in as every role and tries the attacks (174 checks). Resul
 .
 ├── campus_food.sql            the whole database: schema, routines, triggers, jobs, roles, sample data
 ├── demo_queries.sql           queries used in the report and the demo (run with psql)
-├── concurrency_demo.sql       two-session demo: two students, one last serving
+├── concurrency_demo.sql       locking demos: last serving, payment vs auto-cancel, closing a stall, full pickup slot
 ├── new_menu_items.csv         sample file for the bulk menu import
 ├── diagrams/                  ERD and data flow diagrams (Graphviz .dot, .svg, .png)
 ├── Group6_FinalProject_DBA.docx  the written report (Word)
