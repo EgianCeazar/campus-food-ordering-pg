@@ -80,7 +80,7 @@ web/
     └── assets/            style.css, app.js
 ```
 
-Nothing is written to disk: sessions, rate-limit counters and GCash screenshots live in the
+Nothing is written to disk: sessions, rate-limit counters, GCash screenshots and the stalls' uploaded menu photos live in the
 database, so the site runs on hosts that wipe their disk on every restart (Render).
 
 The look is explained in DESIGN.md: which ideas came from foodpanda, GrabFood and campus ordering apps, plus the colours and type. Menu photos come from Unsplash; sources are listed in PHOTO_CREDITS.md.

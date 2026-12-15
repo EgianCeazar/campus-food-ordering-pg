@@ -4,7 +4,7 @@
 
 ## Findings
 
-Routes that take an ID: `order.php?id`, `receipt.php?order`, `api/status.php?order`, POST `order_id` (vendor queue, admin live orders), POST `item_id` (cart, vendor menu), POST `user_id` (admin lift penalty), `stall.php?id` (public).
+Routes that take an ID: `order.php?id`, `receipt.php?order`, `api/status.php?order`, POST `order_id` (vendor queue, admin live orders), POST `item_id` (cart, vendor menu, menu photos), POST `user_id` (admin lift penalty), `stall.php?id` (public).
 
 Two-account tests run live (customer Juan placed a GCash order #4016 at Night Owl; other users tried to touch it):
 
@@ -16,7 +16,9 @@ Two-account tests run live (customer Juan placed a GCash order #4016 at Night Ow
 | Ana submits a GCash reference for Juan's order | 404 |
 | Vendor Ben (another stall) opens the order / the receipt | 404 / 404 |
 | Ben POSTs confirm_gcash, prepare, cancel on it | refused by the procedure |
-| Ben changes the price / restocks a Night Owl item | refused by the procedure |
+| Ben changes the price / servings of a Night Owl item | refused by the procedure |
+| Ben changes or removes the picture of a Night Owl item | refused by the procedure |
+| A stall picks a picture path that is not in the library (`../`, other folders, other types) | refused by the page and by `sp_set_item_picture` |
 | Customer POSTs a vendor action / an admin action | 403 / 403 |
 | Cart `back=https://evil.example/` or `//evil.example` | redirected to `/cart.php` (no open redirect) |
 

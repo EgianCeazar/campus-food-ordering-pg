@@ -75,15 +75,17 @@ COMP 018 · Database Administration · Final Project · **Group 6**
 | ![Stall page](docs/screenshots/stall.jpg) | ![Checkout](docs/screenshots/checkout.jpg) |
 | **Order tracking** | **Open stalls and best sellers** |
 | ![Order tracking](docs/screenshots/tracking.jpg) | ![Open stalls](docs/screenshots/home-stalls.jpg) |
-| **Vendor: order queue** | **Vendor: menu and servings** |
+| **Vendor: order queue** | **Vendor: menu, servings and photo** |
 | ![Vendor order queue](docs/screenshots/vendor-queue.jpg) | ![Vendor menu](docs/screenshots/vendor-menu.jpg) |
 | **Admin: dashboard** | **Log in** |
 | ![Admin dashboard](docs/screenshots/admin-dashboard.jpg) | ![Log in](docs/screenshots/login.jpg) |
 
 <p align="center">
-  <img src="docs/screenshots/phone-home.jpg" width="260" alt="Home on a phone">
+  <img src="docs/screenshots/phone-home.jpg" width="240" alt="Home on a phone">
   &nbsp;&nbsp;
-  <img src="docs/screenshots/phone-stall.jpg" width="260" alt="Stall page on a phone">
+  <img src="docs/screenshots/phone-stall.jpg" width="240" alt="Stall page on a phone">
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/phone-vendor.jpg" width="240" alt="Stall owner order queue on a phone">
 </p>
 
 ---

@@ -20,4 +20,4 @@ After implementation, ALL of these must be true:
 
 ## Manual verification (for the human)
 
-- If the server has GD, consider re-encoding receipts.
+- If the server has GD, consider re-encoding receipts and menu photos.
