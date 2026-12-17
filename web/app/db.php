@@ -24,7 +24,14 @@ function db(): PDO
         $pdo = new PDO($dsn, $c['user'], $c['password'], [
             PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-            PDO::ATTR_EMULATE_PREPARES   => false,
+            // PDO fills in the parameters itself (quoted and escaped by the
+            // PostgreSQL client library), so each query is one round trip to the
+            // database instead of three (prepare, execute, deallocate). The
+            // database is far from the web server, so this is most of a page's
+            // wait. Every value is sent as quoted text and PostgreSQL converts
+            // it to the parameter's type; booleans go as 'true'/'false' and
+            // images as base64 text (see db_call).
+            PDO::ATTR_EMULATE_PREPARES   => true,
         ]);
         // The schema, and Philippine time for anything shown to the user. (The
         // database itself always works in Manila time, see fn_now().)

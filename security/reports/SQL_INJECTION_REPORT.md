@@ -4,7 +4,7 @@
 
 ## Findings
 
-All queries go through `db_rows/db_row/db_value/db_call` in `app/db.php`, which use PDO prepared statements with `ATTR_EMULATE_PREPARES => false` (real server-side placeholders). Procedure names are checked against `/^sp_[a-z_]+$/`.
+All queries go through `db_rows/db_row/db_value/db_call` in `app/db.php`, which use PDO prepared statements with `?` placeholders. `ATTR_EMULATE_PREPARES` is `true`, so PDO puts each value into the query itself, quoted and escaped by the PostgreSQL client library (`PQescapeStringConn`, with `standard_conforming_strings` on, the PostgreSQL default). That makes each query one round trip instead of three, and values still cannot change the query: the injection tests below were run with this setting. Procedure names are checked against `/^sp_[a-z_]+$/`.
 
 Only two queries build SQL with PHP values, and both use integers only:
 
